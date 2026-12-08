@@ -3,6 +3,9 @@
 	"name": "portable-stimulus",
 	"patterns": [
 		{
+			"include": "#annotations"
+		},
+		{
 			"include": "#keywords"
 		},
 		{
@@ -22,6 +25,22 @@
 		}
 	],
 	"repository": {
+		"annotations": {
+			"patterns": [
+				{
+					"name": "meta.annotation.pss",
+					"match": "(@)\\s*((?:::)?[A-Za-z_]\\w*(?:\\s*::\\s*[A-Za-z_]\\w*)*)",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.annotation.pss"
+						},
+						"2": {
+							"name": "storage.type.annotation.pss"
+						}
+					}
+				}
+			]
+		},
 		"keywords": {
 			"patterns": [
 				{
@@ -61,6 +80,9 @@
 					"end": "\"\"\"",
 					"patterns": [
 						{
+							"include": "#templates"
+						},
+						{
 							"name": "constant.character.escape.pss",
 							"match": "\\\\."
 						}
@@ -74,6 +96,87 @@
 						{
 							"name": "constant.character.escape.pss",
 							"match": "\\\\."
+						}
+					]
+				}
+			]
+		},
+		"templates": {
+			"patterns": [
+				{
+					"name": "comment.block.template.pss",
+					"begin": "\\{#",
+					"end": "#\\}",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.begin.template.pss"
+						}
+					},
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.end.template.pss"
+						}
+					}
+				},
+				{
+					"name": "meta.template.expression.pss",
+					"begin": "\\{\\{",
+					"end": "\\}\\}",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.begin.template.pss"
+						}
+					},
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.end.template.pss"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#keywords"
+						},
+						{
+							"include": "#strings"
+						},
+						{
+							"include": "#operators"
+						},
+						{
+							"include": "#paths"
+						}
+					]
+				},
+				{
+					"name": "punctuation.section.embedded.template.pss",
+					"match": "\\{%%\\}"
+				},
+				{
+					"name": "meta.template.statement.pss",
+					"begin": "\\{%",
+					"end": "%\\}",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.begin.template.pss"
+						}
+					},
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.end.template.pss"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#keywords"
+						},
+						{
+							"include": "#strings"
+						},
+						{
+							"include": "#operators"
+						},
+						{
+							"include": "#paths"
 						}
 					]
 				}
@@ -199,6 +302,9 @@
 					},
 					"patterns": [
 						{
+							"include": "#exec-tag"
+						},
+						{
 							"include": "#exec-strings-sv"
 						}
 					]
@@ -217,12 +323,48 @@
 					},
 					"patterns": [
 						{
+							"include": "#exec-tag"
+						},
+						{
 							"include": "#exec-strings-c"
 						}
 					]
 				},
 				{
+					"begin": "\\b(exec)\\s+(file)\\b",
+					"contentName": "meta.other.exec.file.pss",
+					"end": "\\s*;",
+					"beginCaptures": {
+						"1": {
+							"name": "keyword.other.exec.pss"
+						},
+						"2": {
+							"name": "support.constant.exec.pss"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#exec-tag"
+						},
+						{
+							"include": "#strings"
+						}
+					]
+				},
+				{
 					"include": "#exec-keywords"
+				}
+			]
+		},
+		"exec-tag": {
+			"patterns": [
+				{
+					"match": "\\s*((?:::)?[A-Za-z_]\\w*(?:\\s*::\\s*[A-Za-z_]\\w*)*)(?=\\s*(?:\\{[^}]*\\}\\s*)?:(?!:))",
+					"captures": {
+						"1": {
+							"name": "entity.name.tag.exec.pss"
+						}
+					}
 				}
 			]
 		},
@@ -247,6 +389,9 @@
 					"end": "\"\"\"",
 					"patterns": [
 						{
+							"include": "#templates"
+						},
+						{
 							"include": "source.c"
 						}
 					]
@@ -257,6 +402,9 @@
 					"contentName": "meta.embedded.block.c",
 					"end": "\"",
 					"patterns": [
+						{
+							"include": "#templates"
+						},
 						{
 							"include": "source.c"
 						}
@@ -273,6 +421,9 @@
 					"end": "\"\"\"",
 					"patterns": [
 						{
+							"include": "#templates"
+						},
+						{
 							"include": "text.systemverilog"
 						}
 					]
@@ -283,6 +434,9 @@
 					"contentName": "meta.embedded.block.sv",
 					"end": "\"",
 					"patterns": [
+						{
+							"include": "#templates"
+						},
 						{
 							"include": "text.systemverilog"
 						}
@@ -383,5 +537,14 @@
 			]
 		}
 	},
-	"scopeName": "source.pss"
+	"scopeName": "source.pss",
+	"injections": {
+		"L:meta.embedded.block.c - meta.template - comment.block.template.pss, L:meta.embedded.block.sv - meta.template - comment.block.template.pss": {
+			"patterns": [
+				{
+					"include": "#templates"
+				}
+			]
+		}
+	}
 }
