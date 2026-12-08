@@ -10,7 +10,7 @@ diagnostics (e.g. "duplicate declaration") and build tests that keep them dead.
 | Step | State | Note |
 |---|---|---|
 | 0. Integrate `wasm-parser` work | done | 8 commits rebased with sign-off (3b37ad7..38cd3fb) + ivpm pssfmt removal (c36160c). Build green; lsp 168, client 23, contrib 24, grammar pass. Core 426/428: the 2 `differential.test.ts` failures (`undefined-type`, `missing-semicolon`) are version drift — the reference CLI in `packages/python` is pssparser 3.7.2 (prior checkout: 3.1.1), the in-process WASM is still 3.1.3, and 3.7.2 reports better positions (e.g. 2:10 "expected ';' after 'a'" vs 3:1). Expected to clear with Step 1's bump. |
-| 1. ivpm: prebuilt WASM default, source opt-in | todo | |
+| 1. ivpm: prebuilt WASM default, source opt-in | done | pssparser ^3.7.2 (2037345): markers now carry catalogue ids (unknown symbol = `PSS002`, was `undefined-type`; `UNKNOWN_SYMBOL` in MarkerDiagnostics.ts); annotation param names and `ConstraintBlock.name` are `ExprId`. Goldens: linker columns now correct, unresolved import reported once, unclosed `{` reported at the `{`, constraint blocks fold, +47 stdlib completions. New 3.1 check: element annotation with nothing after it is an error (7.13). PyPI pssparser added to default-dev so the differential suite runs (fb8f2fa). Clean worktrees: prebuilt bootstrap ~5 s (warm ivpm cache), all green incl. differential; source bootstrap 510 s, no missing host prereq, all green, differential skips (no Python CLI in source-dev). Drift test `test/ivpm-dep-sets.test.ts` (f28e289). contributing.rst documents both modes. |
 | 2. Test infrastructure for false positives | todo | |
 | 3. Fix spurious diagnostics | todo | |
 | 4. TextMate grammar / snippets / lang-config for 3.1 | todo | |
