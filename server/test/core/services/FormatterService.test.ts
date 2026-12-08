@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { formatDocument, minimalEdit } from '../../../src/core/services/FormatterService.js';
 import { applyTextEdits } from '../../helpers/TestProject.js';
+import { loadDevCstApi } from '../format/devParser.js';
 
 function format(source: string): string {
   return applyTextEdits(source, formatDocument(source));
@@ -65,5 +66,30 @@ describe('FormatterService: minimalEdit', () => {
     expect(minimalEdit('a\n  b\nc\n', 'a\nb\nc\n')).toEqual([
       { range: { start: { line: 1, character: 0 }, end: { line: 1, character: 2 } }, newText: '' },
     ]);
+  });
+});
+
+const devApi = await loadDevCstApi();
+
+(devApi ? describe : describe.skip)('FormatterService: with the pssfmt rules (dev parser)', () => {
+  const formatRules = (source: string): string => applyTextEdits(source, formatDocument(source, undefined, devApi));
+
+  it('lays out declarations and still re-indents bodies the rules copy unchanged', () => {
+    const src = [
+      'component pss_top {',
+      '      int   a;',
+      '         action A {',
+      '  rand int x;',
+      '     constraint {',
+      '  x > 1;',
+      '          x < 5;',
+      '     }',
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+    const out = formatRules(src);
+    expect(out).toContain('\n    action A {\n        rand int x;\n        constraint {\n            x > 1;\n            x < 5;\n        }\n');
+    expect(formatRules(out)).toBe(out);
   });
 });

@@ -3,7 +3,9 @@ import { SourceRange } from '../types/SourceRange.js';
 import { IConfiguration } from '../io/IConfiguration.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
 import type { CstApi } from '../format/Cst.js';
-import { formatSafely } from '../format/Verify.js';
+import { formatSafely, type SafeResult } from '../format/Verify.js';
+import { formatSource } from '../format/rules/index.js';
+import { DEFAULT_STYLE } from '../format/Style.js';
 import { formatterCstApi } from '../parser/ParserHost.js';
 
 export interface FormatOptions {
@@ -36,16 +38,51 @@ const DEFAULT_OPTIONS: FormatOptions = {
  * `formatFile`, which also refuses a file that does not parse.
  *
  * When the parser has the formatter's CST API (`cstApi`, by default the
- * server's parser), the pssfmt port runs instead, behind its fail-safe. So
- * far that is the null formatter, so the edit list is empty; the whitespace
- * path above stays the behaviour with a parser that lacks the API.
+ * server's parser), the pssfmt rules run as well, behind their fail-safe:
+ * first the whitespace pass above, then `formatSource` on its result. The
+ * rules copy the bodies they have no rules for yet (constraints, activities,
+ * execs) unchanged, so without the first pass those bodies would keep a bad
+ * indent. Default pssfmt style for now (`.pssfmt` files are not read yet).
+ * If the fail-safe rejects the rules' output, the whitespace edits alone are
+ * returned. A parser without the API gets the whitespace path only.
  */
 export function formatDocument(
   source: string,
   config?: IConfiguration,
   cstApi: CstApi | undefined = formatterCstApi,
 ): TextEdit[] {
-  if (cstApi !== undefined) return minimalEdit(source, formatSafely(cstApi, source).text);
+  if (cstApi !== undefined) {
+    const safe = formatWithRules(cstApi, source, config);
+    if (safe.ok) return minimalEdit(source, safe.text);
+  }
+  return whitespaceEdits(source, config);
+}
+
+/** The CST path of `formatDocument`: whitespace pass, then the pssfmt rules, behind the fail-safe. */
+export function formatWithRules(cstApi: CstApi, source: string, config?: IConfiguration): SafeResult {
+  const style = DEFAULT_STYLE;
+  return formatSafely(cstApi, source, (s) => formatSource(cstApi, reindent(s, config), { style }), {
+    allowDroppedSemicolons: style.dropsOptionalSemicolons(),
+    allowAddedSemicolons: style.addsOptionalSemicolons(),
+  });
+}
+
+/** `source` after the whitespace-only pass of `formatDocument`. */
+function reindent(source: string, config?: IConfiguration): string {
+  const edits = whitespaceEdits(source, config);
+  if (edits.length === 0) return source;
+  const lines = source.split('\n');
+  let tail = '';
+  for (const e of edits) {
+    const line = e.range.start.line;
+    if (e.newText === '\n') tail = '\n';
+    else lines[line] = e.newText + (lines[line].endsWith('\r') ? '\r' : '');
+  }
+  return lines.join('\n') + tail;
+}
+
+/** The whitespace-only edits: re-indent by brace depth, trim, final newline. */
+function whitespaceEdits(source: string, config?: IConfiguration): TextEdit[] {
   const opts = resolveOptions(config);
   const lines = scanLines(source);
   if (lines === undefined) return [];
@@ -97,10 +134,15 @@ export function formatRange(
  * one with a syntax error: brace depth is not trustworthy there, and the user
  * is mid-edit.
  */
-export function formatFile(uri: string, index: WorkspaceIndex, config?: IConfiguration): TextEdit[] {
+export function formatFile(
+  uri: string,
+  index: WorkspaceIndex,
+  config?: IConfiguration,
+  cstApi: CstApi | undefined = formatterCstApi,
+): TextEdit[] {
   const text = index.getText(uri);
   if (text === undefined || !index.parses(uri)) return [];
-  return formatDocument(text, config);
+  return formatDocument(text, config, cstApi);
 }
 
 /** One edit replacing the span where `before` and `after` differ; none when they are equal. */

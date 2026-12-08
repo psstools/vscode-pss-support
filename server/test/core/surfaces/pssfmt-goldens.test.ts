@@ -67,11 +67,17 @@ describe('pssfmt goldens', () => {
     }
   });
 
-  describe('matches pssfmt (pending: needs the pssparser CST in TypeScript, upstream U3)', () => {
+  // The editor's Format command (whitespace pass, then the rules, behind the fail-safe) with the
+  // dev parser's CST API. The index still parses with the released parser, which must accept the file.
+  const EDITOR_PENDING: Record<string, string> = {
+    tier1_expressions: "pssparser 3.7.2 rejects `a<<2 | b>>1` (expected ';'), so Format refuses the file",
+  };
+  (api ? describe : describe.skip)(`Format command matches pssfmt${api ? '' : ` (skipped: ${DEV_PARSER_SKIP_REASON})`}`, () => {
     for (const name of CASES) {
-      it.skip(name, () => {
+      const pending = PENDING[name] ?? PENDING_MATCH[name] ?? EDITOR_PENDING[name];
+      (pending ? it.skip : it)(`${name}${pending ? ` (${pending})` : ''}`, () => {
         const p = TestProject.fromFiles({ 'a.pss': read(name, 'input.pss') });
-        expect(p.formatted('a.pss')).toBe(read(name, 'expected.pss'));
+        expect(p.formatted('a.pss', api)).toBe(read(name, 'expected.pss'));
       });
     }
   });

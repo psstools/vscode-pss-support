@@ -33,6 +33,7 @@ import { getCodeLenses, CodeLensItem } from '../../src/core/services/CodeLensSer
 import { getCodeActions, CodeAction } from '../../src/core/services/CodeActionService.js';
 import { prepareRename, rename } from '../../src/core/services/RenameService.js';
 import { formatFile } from '../../src/core/services/FormatterService.js';
+import type { CstApi } from '../../src/core/format/Cst.js';
 import { prepareCallHierarchy } from '../../src/core/services/CallHierarchyService.js';
 import { prepareTypeHierarchy } from '../../src/core/services/TypeHierarchyService.js';
 
@@ -336,13 +337,13 @@ export class TestProject {
     return rename(this.uri(name), this.position(name, label), newName, this.index);
   }
 
-  format(name: string): TextEdit[] {
-    return formatFile(this.uri(name), this.index, this.config);
+  format(name: string, cstApi?: CstApi): TextEdit[] {
+    return formatFile(this.uri(name), this.index, this.config, cstApi);
   }
 
   /** The formatted text of a file, with the edits already applied. */
-  formatted(name: string): string {
-    return applyTextEdits(this.text(name), this.format(name));
+  formatted(name: string, cstApi?: CstApi): string {
+    return applyTextEdits(this.text(name), this.format(name, cstApi));
   }
 
   callHierarchyAt(name: string, label?: string) {
