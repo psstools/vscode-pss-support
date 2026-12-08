@@ -6,9 +6,16 @@
  * module, so it can be built and tested against hand-written trees alone.
  */
 
-// Alignment (`ALIGN_MARK`, `PAD_MARK`, `AlignMode`, `GroupBoundary`,
-// `alignText`, `columnStop`, `stripMarks`) is added by step 6d1b.
-
+export {
+  ALIGN_MARK,
+  PAD_MARK,
+  AlignMode,
+  GroupBoundary,
+  alignText,
+  columnStop,
+  stripMarks,
+} from './align.js';
+export type { AlignOptions } from './align.js';
 export { MODE_BREAK, MODE_FLAT, propagateBreaks, render } from './engine.js';
 export {
   BREAK_PARENT,
