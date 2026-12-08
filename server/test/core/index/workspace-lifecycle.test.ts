@@ -267,8 +267,8 @@ describe('re-link idempotence', () => {
 });
 
 describe('startup cost', () => {
-  it.fails('loading N files parses each file once, not once per file loaded', async () => {
-    // Step 3 item 7: loadInto calls getAST per file, which re-parses the whole
+  it('loading N files parses each file once, not once per file loaded', async () => {
+    // loadInto once called getAST per file, which re-parsed the whole
     // workspace after every addFile -- N(N-1)/2 file parses.
     const N = 10;
     const fs = new MemFileSystem();

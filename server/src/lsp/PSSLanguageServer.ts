@@ -307,7 +307,7 @@ export function startLanguageServer(
       if (!event.uri.endsWith('.pss')) continue;
       if (event.type === 3 /* Deleted */) {
         session.didDeleteOnDisk(event.uri);
-      } else if (inWorkspace(event.uri) || index.getAST(event.uri)) {
+      } else if (inWorkspace(event.uri) || index.getText(event.uri) !== undefined) {
         const text = nodeFileSystem.readFile(uriToPath(event.uri));
         if (text !== undefined) session.didChangeOnDisk(event.uri, text);
       }

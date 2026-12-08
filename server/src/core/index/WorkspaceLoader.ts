@@ -45,7 +45,8 @@ export class WorkspaceLoader {
     for (const rootUri of rootUris) {
       const uris = await this.discovery.discoverFiles(rootUri, this.pattern);
       for (const uri of uris) {
-        if (index.getAST(uri)) continue;
+        // getText, not getAST: getAST re-parses the whole index after each add.
+        if (index.getText(uri) !== undefined) continue;
         const content = this.fs.readFile(uriToPath(uri));
         if (content === undefined) continue;
         index.addFile(uri, content);
