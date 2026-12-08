@@ -79,7 +79,17 @@ export function startLanguageServer(
 
   const index = new WorkspaceIndex();
 
+  /** Workspace root paths, '/'-terminated; set once the scan starts. */
+  let rootPaths: string[] = [];
+
   const session = new DocumentSession(index, {
+    // A closed workspace file reverts to disk; one from elsewhere leaves the link.
+    readDiskText: (uri) => {
+      if (!uri.startsWith('file://')) return undefined;
+      const path = uriToPath(uri).replace(/\\/g, '/');
+      if (!rootPaths.some(root => path.startsWith(root))) return undefined;
+      return nodeFileSystem.readFile(path);
+    },
     debounceMs: options.debounceMs,
     onDiagnostics: (uri, diagnostics) => {
       connection.sendDiagnostics({ uri, diagnostics: diagnostics.map(convertDiagnostic) });
@@ -157,6 +167,7 @@ export function startLanguageServer(
     }
 
     config = new PSSConfigAdapter(loadPSSConfig(uriToPath(rootUris[0])));
+    rootPaths = rootUris.map(u => uriToPath(u).replace(/\\/g, '/').replace(/\/?$/, '/'));
 
     // Ask the client to watch .pss files. Without this, only VS Code (whose
     // extension sets up its own watcher) tells the server about files created,

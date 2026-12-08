@@ -10,12 +10,15 @@ function setup(debounceMs = 300) {
   const index = makeIndex();
   const timer = new FakeTimer();
   const published: Array<{ uri: string; diagnostics: Diagnostic[] }> = [];
+  /** Files on disk in the workspace, by URI. */
+  const disk = new Map<string, string>();
   const session = new DocumentSession(index, {
     debounceMs,
     timer,
     onDiagnostics: (uri, diagnostics) => published.push({ uri, diagnostics }),
+    readDiskText: (uri) => disk.get(uri),
   });
-  return { index, timer, session, published };
+  return { index, timer, session, published, disk };
 }
 
 describe('DocumentSession', () => {
@@ -88,10 +91,11 @@ describe('DocumentSession', () => {
     expect(entry!.diagnostics.some(d => d.code === 'PSS002')).toBe(true);
   });
 
-  // Step 3 item 1: didClose drops a file that is still on disk, so every file
-  // using its symbols gains "unknown type". This test used to assert the drop.
-  it.fails('keeps an on-disk file on close, reverted to its disk contents', () => {
-    const { index, timer, session } = setup();
+  // Dropping a file that is still on disk would give every file using its
+  // symbols "unknown type".
+  it('keeps an on-disk file on close, reverted to its disk contents', () => {
+    const { index, timer, session, disk } = setup();
+    disk.set(URI, 'component c { }');
     index.addFile(URI, 'component c { }');   // loaded from disk at startup
     session.didChangeContent(URI, 'component c_edited { }');
     timer.advance(300);
@@ -140,6 +144,43 @@ describe('DocumentSession', () => {
     timer.advance(300);
 
     expect(published.map(p => p.uri)).toContain(topUri);
+  });
+
+  it('republishes dependents when a file reverts to disk on close', () => {
+    const { index, timer, session, published, disk } = setup();
+    const pkgUri = 'file:///ws/pkg.pss';
+    const topUri = 'file:///ws/top.pss';
+    disk.set(pkgUri, 'package p { struct s { } }');
+    index.addFile(pkgUri, 'package p { struct s { } }');
+    index.addFile(topUri, 'component top { p::s x; }');
+
+    // An unsaved edit removes s, so top.pss has an error...
+    session.didChangeContent(pkgUri, 'package p { }');
+    timer.advance(300);
+    expect(index.getDiagnostics(topUri).some(d => d.code === 'PSS002')).toBe(true);
+
+    // ...which closing without saving must clear.
+    published.length = 0;
+    session.didClose(pkgUri);
+
+    const top = published.filter(p => p.uri === topUri).at(-1);
+    expect(top).toBeDefined();
+    expect(top!.diagnostics.some(d => d.code === 'PSS002')).toBe(false);
+  });
+
+  it('drops a file deleted on disk while open once it is closed', () => {
+    const { index, timer, session, disk } = setup();
+    disk.set(URI, 'component c { }');
+    index.addFile(URI, 'component c { }');
+    session.didChangeContent(URI, 'component c { }');
+    timer.advance(300);
+
+    disk.delete(URI);
+    session.didDeleteOnDisk(URI);
+    expect(index.getAST(URI)).toBeDefined();
+
+    session.didClose(URI);
+    expect(index.getAST(URI)).toBeUndefined();
   });
 
   it('indexes on-disk changes for files that are not open', () => {

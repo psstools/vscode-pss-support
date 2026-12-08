@@ -27,6 +27,12 @@ export interface DocumentSessionOptions {
   onError?: (uri: string, error: Error) => void;
   /** Called for trace logging. */
   onLog?: (message: string) => void;
+  /**
+   * The on-disk text of a workspace file, or undefined if the file is not on
+   * disk or not in the workspace. On close, a file with disk text reverts to it;
+   * any other file leaves the index. Without this, every closed file leaves.
+   */
+  readDiskText?: (uri: string) => string | undefined;
 }
 
 /**
@@ -45,6 +51,7 @@ export class DocumentSession {
   private onDiagnostics?: (uri: string, diagnostics: Diagnostic[]) => void;
   private onError?: (uri: string, error: Error) => void;
   private onLog?: (message: string) => void;
+  private readDiskText?: (uri: string) => string | undefined;
 
   /** Pending debounce timers, keyed by URI. */
   private pendingTimers = new Map<string, TimerHandle>();
@@ -60,6 +67,7 @@ export class DocumentSession {
     this.onDiagnostics = options.onDiagnostics;
     this.onError = options.onError;
     this.onLog = options.onLog;
+    this.readDiskText = options.readDiskText;
   }
 
   /** A document was opened or its content changed. Schedules a debounced parse. */
@@ -105,15 +113,28 @@ export class DocumentSession {
     }
   }
 
-  /** A document was closed. Drops it from the index and clears its squiggles. */
+  /**
+   * A document was closed. A workspace file on disk reverts to its disk text,
+   * since the files that use its symbols still need them; any other file (an
+   * untitled buffer, a file outside the workspace) leaves the index.
+   */
   didClose(uri: string): void {
     const pending = this.pendingTimers.get(uri);
     if (pending !== undefined) this.timer.clearTimeout(pending);
     this.pendingTimers.delete(uri);
     this.pendingText.delete(uri);
     this.openUris.delete(uri);
-    this.index.removeFile(uri);
-    this.onDiagnostics?.(uri, []);
+
+    const before = this.index.getDependents(uri);
+    const diskText = this.readDiskText?.(uri);
+    if (diskText !== undefined) {
+      if (this.index.getText(uri) !== diskText) this.writeToIndex(uri, diskText);
+      this.publish(uri);
+    } else {
+      this.index.removeFile(uri);
+      this.onDiagnostics?.(uri, []);
+    }
+    this.publishDependents(uri, before);
   }
 
   /** A .pss file was created or changed on disk. */
@@ -132,9 +153,14 @@ export class DocumentSession {
   didDeleteOnDisk(uri: string): void {
     // A repeated delete finds nothing to remove; see didChangeOnDisk.
     if (this.index.getText(uri) === undefined && !this.pendingText.has(uri)) return;
+    // An open buffer outlives its file: the user may save it again. It leaves
+    // the index on close, when there is no disk text to revert to.
+    if (this.openUris.has(uri)) return;
+    const before = this.index.getDependents(uri);
     this.index.removeFile(uri);
     this.pendingText.delete(uri);
     this.onDiagnostics?.(uri, []);
+    this.publishDependents(uri, before);
   }
 
   /** True if an edit for this URI has been received but not yet parsed. */

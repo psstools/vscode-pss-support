@@ -68,8 +68,7 @@ describe('workspace lifecycle through the server', () => {
     expect(lastErrors(server, pathToUri(join(dir, 'plain', 'top.pss')))).toEqual([]);
   });
 
-  it.fails('closing an on-disk file does not give its users "unknown type"', async () => {
-    // Step 3 item 1: didClose drops pkg.pss from the index although it is on disk.
+  it('closing an on-disk file does not give its users "unknown type"', async () => {
     server = await start('plain');
     const pkgUri = pathToUri(join(dir, 'plain', 'pkg.pss'));
     const topUri = pathToUri(join(dir, 'plain', 'top.pss'));

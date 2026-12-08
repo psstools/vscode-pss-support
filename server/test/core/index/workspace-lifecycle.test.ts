@@ -29,8 +29,12 @@ const TOP = 'import p::*;\ncomponent pss_top { data_s cfg; }\n';
 function setup() {
   const index = makeIndex();
   const timer = new FakeTimer();
-  const session = new DocumentSession(index, { debounceMs: 0, timer });
-  return { index, timer, session };
+  /** Files on disk in the workspace (file:///ws/), by URI. */
+  const disk = new Map<string, string>();
+  const session = new DocumentSession(index, {
+    debounceMs: 0, timer, readDiskText: (uri) => disk.get(uri),
+  });
+  return { index, timer, session, disk };
 }
 
 /** Every error in the index, as `uri: message`, sorted. */
@@ -58,10 +62,10 @@ function vscodeUri(path: string): string {
 }
 
 describe('open, edit, close', () => {
-  it.fails('closing an on-disk file keeps its symbols for the files that use them', () => {
-    // Step 3 item 1: didClose drops the file instead of reverting to disk.
-    const { index, session } = setup();
+  it('closing an on-disk file keeps its symbols for the files that use them', () => {
+    const { index, session, disk } = setup();
     const pkg = 'file:///ws/pkg.pss';
+    disk.set(pkg, PKG);
     index.addFile(pkg, PKG);                 // loaded from disk at startup
     index.addFile('file:///ws/top.pss', TOP);
 
@@ -73,8 +77,7 @@ describe('open, edit, close', () => {
     expect(errorsOf(index)).toEqual([]);
   });
 
-  it.fails('deleting an open file on disk leaves the buffer authoritative', () => {
-    // Step 3 item 1: didDeleteOnDisk removes the file even while it is open.
+  it('deleting an open file on disk leaves the buffer authoritative', () => {
     const { index, session } = setup();
     const pkg = 'file:///ws/pkg.pss';
     index.addFile('file:///ws/top.pss', TOP);
