@@ -78,7 +78,7 @@ suite(title('hatches: off and on'), () => {
     expect(out).toContain('component d {}\n');
   });
 
-  it.skip(`a hatch works inside a constraint (${RULES_6D4})`, () => {
+  it('a hatch works inside a constraint', () => {
     const src =
       'component c {\n    action a {\n        constraint  q  {\n            // pssfmt off\n' +
       '            x   ==   1;\n            y   ==   2;\n            // pssfmt on\n        }\n    }\n}\n';

@@ -32,7 +32,6 @@ const api = (await loadDevCstApi()) as CstApi;
 /** Cases that need rules not ported yet, with the reason they are skipped. */
 const PENDING: Record<string, string> = {
   tier2_activities: 'needs 6d4/6d5 rules',
-  tier2_constraints: 'needs 6d4/6d5 rules',
   tier2_functions: 'needs 6d4/6d5 rules',
   tier3_exec: 'needs 6d4/6d5 rules',
   tier3_templates: 'needs 6d4/6d5 rules',
@@ -40,12 +39,9 @@ const PENDING: Record<string, string> = {
 
 /**
  * Cases whose expected output is a fixed point today but whose input still needs an unported
- * rule. `escaped_identifiers` writes `constraint \c1 { \busa+index > 0 ; }` on one line; breaking
- * it into a block is the tier-2 constraint rule (P3-5).
+ * rule. Empty since the constraint rules (P3-5) landed: `escaped_identifiers` was the last.
  */
-const PENDING_MATCH: Record<string, string> = {
-  escaped_identifiers: 'needs 6d4/6d5 rules: tier-2 constraint body layout',
-};
+const PENDING_MATCH: Record<string, string> = {};
 
 function trimmedLines(text: string): string[] {
   return text.replace(/\n$/, '').split('\n').map(l => l.trim());

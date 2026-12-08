@@ -1,5 +1,5 @@
-// Ported from tests/test_commitments.py. The three collapse tests are `it.skip`: constraint,
-// function and activity bodies are laid out by rules not ported yet (6d4).
+// Ported from tests/test_commitments.py. Two of the three collapse tests are `it.skip`: function
+// and activity bodies are laid out by rules not ported yet (6d4).
 import { describe, it, expect } from 'vitest';
 
 import type { CstApi } from '../../../../src/core/format/Cst.js';
@@ -26,7 +26,7 @@ const fmt = (src: string): string => formatSource(api, src);
 // ---------------------------------------------------------------------------
 
 suite(title('commitments: a body is never collapsed'), () => {
-  it.skip(`a one item constraint block opens out (${RULES_6D4})`, () => {
+  it('a one item constraint block opens out', () => {
     expect(fmt('component c {\n    action a {\n        constraint x { a == b; }\n    }\n}\n')).toBe(
       'component c {\n    action a {\n        constraint x {\n            a == b;\n        }\n    }\n}\n',
     );

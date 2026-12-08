@@ -1,6 +1,6 @@
 // Ported from tests/test_rules.py. Not ported: nothing. Adapted: the shipped-registry pin asserts
-// only the rules of the modules ported so far (exprs, decls, stmts); the full pssfmt set is a skip
-// until procedural/constraints/activities (6d4) are registered.
+// only the rules of the modules ported so far (exprs, decls, stmts, constraints); the full pssfmt set
+// is a skip until procedural/activities (6d4) are registered.
 import { describe, it, expect } from 'vitest';
 
 import { parse, type CstApi, type CstNode } from '../../../../src/core/format/Cst.js';
@@ -26,7 +26,7 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-/** What `REGISTRY` holds with only `exprs` and `stmts` ported (pssfmt's `SHIPPED`, restricted). */
+/** What `REGISTRY` holds with `decls`, `stmts` and `constraints` ported (pssfmt's `SHIPPED`, restricted). */
 const SHIPPED_SO_FAR = new Set([
   'compilation_unit',
   'import_stmt',
@@ -43,6 +43,15 @@ const SHIPPED_SO_FAR = new Set([
   'const_field_declaration',
   'object_bind_stmt',
   'procedural_data_declaration',
+  'constraint_declaration',
+  'unique_constraint_item',
+  'if_constraint_item',
+  'foreach_constraint_item',
+  'expression_constraint_item',
+  'implication_constraint_item',
+  'soft_constraint_item',
+  'default_constraint',
+  'default_disable_constraint',
 ]);
 
 const SAMPLES: Record<string, string> = {
@@ -157,7 +166,7 @@ describe('rules: the registry', () => {
   it('the shipped registry is untouched by these tests (rules ported so far)', () => {
     expect(new Set(REGISTRY.names())).toEqual(SHIPPED_SO_FAR);
   });
-  it.skip('the shipped registry is the full pssfmt SHIPPED set (needs procedural/constraint/activity rules (6d4))', () => {});
+  it.skip('the shipped registry is the full pssfmt SHIPPED set (needs procedural/activity rules (6d4))', () => {});
 });
 
 suite(title('rules: error nodes are never formatted'), () => {

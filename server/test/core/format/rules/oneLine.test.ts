@@ -1,6 +1,6 @@
 // Ported from tests/test_one_line.py. Branches live in procedural code, activities and
-// constraints, whose rules are not ported yet: the tests that need them are `it.skip` with a 6d4
-// label, their bodies kept so they can be switched on as those rules land.
+// constraints; procedural and activity rules are not ported yet, so the tests that need them are
+// `it.skip` with a 6d4 label, their bodies kept so they can be switched on as those rules land.
 import { describe, it, expect } from 'vitest';
 
 import type { CstApi } from '../../../../src/core/format/Cst.js';
@@ -22,7 +22,6 @@ const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_P
 
 const PROCEDURAL = 'needs procedural rules (6d4)';
 const ACTIVITIES = 'needs activity rules (6d4)';
-const CONSTRAINTS = 'needs constraint rules (6d4)';
 
 const fmt = (src: string, style: Style = DEFAULT_STYLE): string => formatSource(api, src, { style });
 const formatter = (s: string): string => fmt(s);
@@ -159,7 +158,7 @@ suite(title('oneLine: constraint'), () => {
     expect(fmt(src)).toBe(src);
   });
 
-  it.skip(`a broken branch opens the chain (${CONSTRAINTS})`, () => {
+  it('a broken branch opens the chain', () => {
     const src = inConstraint('if (x == 1) { x < 2; }', 'else {', '    x > 3;', '}');
     expect(fmt(src)).toBe(inConstraint('if (x == 1) {', '    x < 2;', '} else {', '    x > 3;', '}'));
   });
