@@ -9,6 +9,9 @@ import {
   Field,
   ExprId,
   GlobalScope,
+  ExecBlockTag,
+  SymbolScope,
+  TypeIdentifier,
   PackageScope,
   TypeScope,
   enums,
@@ -299,10 +302,14 @@ export function genericConstraintSignature(node: GenericConstraint): string {
 export function findExprIdAtPosition(root: Scope, pos: SourcePosition): ExprId | null {
   const seen = new Set<object>();
   let found: ExprId | null = null;
+  // The walk can leave the file through symbol links (into the core
+  // library, say); only an id in this file is under the cursor.
+  const fileid = root instanceof GlobalScope ? root.fileid : undefined;
 
   function hits(id: ExprId): boolean {
     const loc = id.location;
     if (!loc || loc.lineno - 1 !== pos.line) return false;
+    if (fileid !== undefined && loc.fileid !== fileid) return false;
     const start = lspChar(loc);
     const end = start + (loc.extent > 0 ? loc.extent : id.id.length);
     return pos.character >= start && pos.character <= end;
@@ -327,4 +334,48 @@ export function findExprIdAtPosition(root: Scope, pos: SourcePosition): ExprId |
 
   visit(root);
   return found;
+}
+
+/**
+ * The field a `.name` in an exec tag (`= tag_s{.f = v} :`) sets.
+ *
+ * pssparser leaves these names unresolved (`decl` is null), unlike the same
+ * names in an action initializer; look the name up in the tag's struct type
+ * and its supertypes.
+ */
+export function execTagFieldDecl(root: Scope, ref: ExprId): Field | null {
+  const seen = new Set<object>();
+  let tag: ExecBlockTag | null = null;
+  const visit = (o: unknown): void => {
+    if (tag || !o || typeof o !== 'object' || seen.has(o)) return;
+    seen.add(o);
+    if (o instanceof ExecBlockTag) {
+      if (o.literal?.elems.some(e => e.name?.id === ref)) tag = o;
+      return;
+    }
+    if (Array.isArray(o)) {
+      for (const e of o) visit(e);
+      return;
+    }
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'parent' || k === 'decl' || k === 'location' || k === 'endLocation' || k === 'upper') continue;
+      visit(v);
+    }
+  };
+  visit(root);
+  let type = typeTarget((tag as ExecBlockTag | null)?.type ?? null);
+  const visited = new Set<object>();
+  while (type && !visited.has(type)) {
+    visited.add(type);
+    for (const child of type.children) {
+      if (child instanceof Field && child.name?.id === ref.id) return child;
+    }
+    type = type instanceof TypeScope ? typeTarget(type.super_t) : null;
+  }
+  return null;
+}
+
+function typeTarget(typeId: TypeIdentifier | null): Scope | null {
+  const last = typeId?.elems[typeId.elems.length - 1]?.id?.decl as unknown;
+  return last instanceof SymbolScope && last.target instanceof Scope ? last.target : null;
 }

@@ -38,7 +38,7 @@ import { SourcePosition } from '../types/SourcePosition.js';
 import { SourceRange } from '../types/SourceRange.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
 import {
-  findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, genericConstraintSignature,
+  execTagFieldDecl, findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, genericConstraintSignature,
   getDataTypeName, getNodeName, isGenericConstraint,
 } from '../ast/ASTUtils.js';
 import { resolveTypeAtPosition, findSymbolScope } from '../ast/SymbolLookup.js';
@@ -96,8 +96,9 @@ export function getHover(
   // A reference pssparser has linked (a generic-constraint call, a field used
   // in an expression): show the declaration it is linked to.
   const ref = findExprIdAtPosition(ast, position);
-  if (ref?.decl && (isGenericConstraint(ref.decl) || ref.decl instanceof Field)) {
-    const contents = buildHoverContent(ref.decl, index, uri);
+  const decl = ref ? ref.decl ?? execTagFieldDecl(ast, ref) : null;
+  if (ref && decl && (isGenericConstraint(decl) || decl instanceof Field)) {
+    const contents = buildHoverContent(decl, index, uri);
     if (!contents) return undefined;
     const loc = ref.location;
     return {

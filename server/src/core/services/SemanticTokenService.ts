@@ -26,6 +26,12 @@ import {
   DataTypeUserDefined,
   Annotation,
   GlobalScope,
+  ExprId,
+  TemplateString,
+  ExecBlockTag,
+  TemplateForeach,
+  TemplateRepeat,
+  ProceduralStmtDataDeclaration,
   flags,
   enums,
 } from '../ast/generated/index.js';
@@ -80,6 +86,7 @@ export const TOKEN_MODIFIERS = [
 export function getSemanticTokens(ast: GlobalScope): SemanticToken[] {
   const tokens: SemanticToken[] = [];
   collectTokens(ast, tokens);
+  collectTemplateTokens(ast, tokens);
   // Sort by position (line then character)
   tokens.sort((a, b) => a.line - b.line || a.startChar - b.startChar);
   return tokens;
@@ -92,6 +99,88 @@ function collectTokens(scope: Scope, tokens: SemanticToken[]): void {
       collectTokens(child, tokens);
     }
   }
+}
+
+/**
+ * PSS 3.1 template strings and exec tags.
+ *
+ * Template strings (`"""...{{x}}..."""`) sit in exec blocks, target template
+ * functions and plain expressions alike, so they are found by a reflective
+ * walk rather than by node kind. The parser resolves each identifier inside
+ * `{{ }}` and `{% %}` (`ExprId.decl`); those are coloured by what they name,
+ * which the TextMate grammar cannot know. An exec tag (`= tag{.f = v} :`)
+ * colours its type and field names.
+ */
+function collectTemplateTokens(ast: GlobalScope, tokens: SemanticToken[]): void {
+  const seen = new Set<object>();
+  // Symbol links can lead the walk into other files; colour only this one.
+  const here = (loc: Location | null | undefined) => !!loc && loc.fileid === ast.fileid;
+  const visit = (o: unknown, inTemplate: boolean): void => {
+    if (!o || typeof o !== 'object' || seen.has(o)) return;
+    seen.add(o);
+    if (Array.isArray(o)) {
+      for (const e of o) visit(e, inTemplate);
+      return;
+    }
+    if (o instanceof ExprId) {
+      if (inTemplate && here(o.location)) emitTemplateIdToken(o, false, tokens);
+      return;
+    }
+    if ((o instanceof TemplateForeach || o instanceof TemplateRepeat) && here(o.location)) {
+      // The loop variables are declared here, not referenced.
+      if (o instanceof TemplateForeach && o.it) { seen.add(o.it); emitTemplateIdToken(o.it, true, tokens); }
+      if (o.idx) { seen.add(o.idx); emitTemplateIdToken(o.idx, true, tokens); }
+    }
+    if (o instanceof ExecBlockTag && here(o.location)) {
+      emitTypeIdToken(o.type, tokens, TokenType.type);
+      for (const elem of o.literal?.elems ?? []) {
+        const id = elem.name?.id;
+        if (id) pushIdToken(id, TokenType.property, 0, tokens);
+      }
+    }
+    const nested = inTemplate || o instanceof TemplateString;
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'parent' || k === 'decl' || k === 'location' || k === 'endLocation' || k === 'upper') continue;
+      if (o instanceof ExecBlockTag && k === 'type') continue;
+      visit(v, nested);
+    }
+  };
+  visit(ast, false);
+}
+
+function emitTemplateIdToken(id: ExprId, isDecl: boolean, tokens: SemanticToken[]): void {
+  const decl: unknown = id.decl;
+  if (isDecl || decl instanceof ProceduralStmtDataDeclaration) {
+    pushIdToken(id, TokenType.variable, isDecl ? TokenModifier.declaration : 0, tokens);
+  } else if (decl instanceof Field) {
+    let mods = 0;
+    if (decl.attr & flags.FieldAttr.Rand) mods |= TokenModifier.modification;
+    if (decl.attr & flags.FieldAttr.Const) mods |= TokenModifier.readonly;
+    if (decl.attr & flags.FieldAttr.Static) mods |= TokenModifier.static;
+    if (decl.attr & flags.FieldAttr.Mutable) mods |= TokenModifier.mutable;
+    pushIdToken(id, TokenType.variable, mods, tokens);
+  } else if (decl instanceof FieldCompRef || decl instanceof FieldRef
+      || decl instanceof FieldClaim || decl instanceof ActionHandleField) {
+    pushIdToken(id, TokenType.variable, 0, tokens);
+  } else if (decl instanceof FunctionParamDecl) {
+    pushIdToken(id, TokenType.parameter, 0, tokens);
+  } else if (decl instanceof EnumItem) {
+    pushIdToken(id, TokenType.enumMember, 0, tokens);
+  } else if (decl instanceof FunctionPrototype || decl instanceof FunctionDefinition) {
+    pushIdToken(id, TokenType.function, 0, tokens);
+  }
+}
+
+function pushIdToken(id: ExprId, tokenType: TokenType, tokenModifiers: number, tokens: SemanticToken[]): void {
+  const loc = id.location;
+  if (!loc || loc.lineno < 0) return;
+  tokens.push({
+    line: loc.lineno - 1,
+    startChar: lspChar(loc),
+    length: loc.extent > 0 ? loc.extent : id.id.length,
+    tokenType,
+    tokenModifiers,
+  });
 }
 
 function emitTokensForNode(node: ScopeChild, tokens: SemanticToken[]): void {

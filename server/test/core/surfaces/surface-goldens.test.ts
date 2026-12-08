@@ -384,3 +384,54 @@ describe('surface goldens: action initializers (PSS 3.1)', () => {
     await expect(out.join('\n\n')).toMatchFileSnapshot(golden('completion-31-initializers-typing'));
   });
 });
+
+describe('surface goldens: template regions (PSS 3.1)', () => {
+  const src = [
+    'package p {',
+    '    struct tag_base { int core; }',
+    '    struct boot_tag : tag_base { int target_id; }',
+    '    enum mode_e { FAST, SLOW }',
+    '    component pss_top {',
+    '        int target_id;',
+    '        int base;',
+    '        mode_e mode;',
+    '        exec file """boot_{{/*[f1]*/target_id}}.S""" = boot_tag{./*[g1]*/target_id = /*[g2]*/target_id, ./*[g3]*/core = 0} : """',
+    '    li a0, {{/*[e1]*/base + target_id}}',
+    '    {% if (/*[e2]*/mode == FAST) %}fast{%%}',
+    '    {% repeat (i : 4) %}.word {{/*[e3]*/i}}{%%}',
+    '""";',
+    '        exec header C = """int v = {{/*[e4]*/base}};""";',
+    '    }',
+    '}',
+  ].join('\n');
+  const project = () => TestProject.fromFiles({ 'a.pss': src });
+  const labels = ['f1', 'g1', 'g2', 'g3', 'e1', 'e2', 'e3', 'e4'];
+
+  it('the file has no diagnostics', () => {
+    expect(renderDiagnostics(project().diagnostics('a.pss'))).toBe('(no diagnostics)');
+  });
+
+  // Identifiers inside `{{ }}` / `{% %}` are coloured by what they name;
+  // the exec tag colours its type and its field names.
+  it('semantic tokens inside template regions and exec tags', async () => {
+    const p = project();
+    await expect(renderSemanticTokens(p.text('a.pss'), p.semanticTokens('a.pss')))
+      .toMatchFileSnapshot(golden('tokens-31-templates'));
+  });
+
+  it('go-to-definition and hover on identifiers in template regions', async () => {
+    const p = project();
+    await expect(labels
+      .map(l => `[${l}] ${renderDefinitions(p.definitionAt('a.pss', l), namer(p))}\n`
+        + renderHover(p.hoverAt('a.pss', l)))
+      .join('\n\n')).toMatchFileSnapshot(golden('definition-31-templates'));
+  });
+
+  // pssparser leaves `.f` in an exec tag unresolved; the server looks it
+  // up in the tag's struct and its supertypes.
+  it('completion after `.` in an exec tag offers the tag struct\'s fields', async () => {
+    const p = project();
+    await expect(renderCompletions(p.completionsAt('a.pss', 'g1')))
+      .toMatchFileSnapshot(golden('completion-31-templates'));
+  });
+});

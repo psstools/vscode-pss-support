@@ -8,6 +8,7 @@ import {
   Component,
   Struct,
   Field,
+  ProceduralStmtDataDeclaration,
   FieldCompRef,
   FieldRef,
   FieldClaim,
@@ -32,7 +33,7 @@ import {
 import { DefinitionResult } from '../types/DefinitionResult.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
-import { findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, getNodeName, isGenericConstraint } from '../ast/ASTUtils.js';
+import { execTagFieldDecl, findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, getNodeName, isGenericConstraint } from '../ast/ASTUtils.js';
 import { declarationOf, findSymbolScope, resolveTypeAtPosition } from '../ast/SymbolLookup.js';
 import { lspChar } from '../ast/SourceLoc.js';
 
@@ -63,11 +64,15 @@ export function getDefinition(
   // it to: the nearest one by name, so an override in a subtype wins. A
   // field reference does the same; this covers `.f` in an action
   // initializer `{.f = v}`, whose field lives in another action's type.
+  // Template regions (`{{x}}`, `{% repeat (i : 4) %}{{i}}`) resolve the same
+  // way; `.f` in an exec tag `tag_s{.f = v}` is looked up by hand.
   const ref = findExprIdAtPosition(ast, position);
-  if (ref && (isGenericConstraint(ref.decl)
-    || (ref.decl instanceof Field && ref.decl.name !== ref))) {
-    const name = ref.decl.name?.location;
-    const loc = name && name.lineno >= 0 ? name : ref.decl.location;
+  const decl = ref ? ref.decl ?? execTagFieldDecl(ast, ref) : null;
+  if (ref && decl && (isGenericConstraint(decl)
+    || ((decl instanceof Field || decl instanceof ProceduralStmtDataDeclaration)
+      && decl.name !== ref))) {
+    const name = decl.name?.location;
+    const loc = name && name.lineno >= 0 ? name : decl.location;
     const fileUri = loc.lineno >= 0 ? index.getUriForFileId(loc.fileid) : undefined;
     return fileUri ? [{
       uri: fileUri,

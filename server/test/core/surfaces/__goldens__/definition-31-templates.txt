@@ -1,0 +1,65 @@
+[f1] a.pss:6:13-6:22
+@9:29
+---
+```pss
+int target_id
+```
+
+**Type:** int
+
+[g1] a.pss:3:38-3:47
+@9:58
+---
+```pss
+int target_id
+```
+
+**Type:** int
+
+[g2] a.pss:6:13-6:22
+@9:70
+---
+```pss
+int target_id
+```
+
+**Type:** int
+
+[g3] a.pss:2:27-2:31
+@9:82
+---
+```pss
+int core
+```
+
+**Type:** int
+
+[e1] a.pss:7:13-7:17
+@10:14
+---
+```pss
+int base
+```
+
+**Type:** int
+
+[e2] a.pss:8:16-8:20
+@11:12
+---
+```pss
+mode_e mode
+```
+
+**Type:** mode_e
+
+[e3] a.pss:12:16-12:17
+(no hover)
+
+[e4] a.pss:7:13-7:17
+@14:38
+---
+```pss
+int base
+```
+
+**Type:** int
