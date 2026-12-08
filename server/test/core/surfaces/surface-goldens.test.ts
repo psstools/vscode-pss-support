@@ -322,3 +322,65 @@ describe('surface goldens: 3.1 qualifiers (PSS 3.1)', () => {
       .join('\n\n')).toMatchFileSnapshot(golden('hover-31-qualifiers'));
   });
 });
+
+describe('surface goldens: action initializers (PSS 3.1)', () => {
+  const src = [
+    'package p {',
+    '    component pss_top {',
+    '        action Base { rand int b; }',
+    '        action Inner : Base { rand int x; rand int y; }',
+    '        action Outer {',
+    '            Inner a1 { ./*[d1]*/x = 1, ./*[d2]*/y = 2 };',
+    '            Inner a2[2][3];',
+    '            activity {',
+    '                a1 { ./*[t1]*/x = 3 };',
+    '                a2[1][2] { ./*[t2]*/y = 3 };',
+    '                do Inner { ./*[t3]*/b = 4 };',
+    '            }',
+    '        }',
+    '    }',
+    '}',
+  ].join('\n');
+  const project = () => TestProject.fromFiles({ 'a.pss': src });
+  const labels = ['d1', 'd2', 't1', 't2', 't3'];
+
+  it('the file has no diagnostics', () => {
+    expect(renderDiagnostics(project().diagnostics('a.pss'))).toBe('(no diagnostics)');
+  });
+
+  // `.x` goes to the field of the initialized action type, inherited
+  // fields (`.b`, from Base) included.
+  it('go-to-definition and hover on `.field` reach the initialized type\'s field', async () => {
+    const p = project();
+    await expect(labels
+      .map(l => `[${l}] ${renderDefinitions(p.definitionAt('a.pss', l), namer(p))}\n`
+        + renderHover(p.hoverAt('a.pss', l)))
+      .join('\n\n')).toMatchFileSnapshot(golden('definition-31-initializers'));
+  });
+
+  it('completion after `.` offers the fields of the initialized type', async () => {
+    const p = project();
+    await expect(labels
+      .map(l => `[${l}]\n${renderCompletions(p.completionsAt('a.pss', l))}`)
+      .join('\n\n')).toMatchFileSnapshot(golden('completion-31-initializers'));
+  });
+
+  // While typing, the line is incomplete and the file does not parse:
+  // the handle's type then comes from its declaration in the text.
+  it('completion works on a half-typed initializer', async () => {
+    const p = project();
+    const lines = p.text('a.pss').split('\n');
+    const out: string[] = [];
+    for (const [i, typed] of [
+      [8, '                a1 { .x = 3, .|'],
+      [9, '                a2[1][2] { .|'],
+      [10, '                do Inner { .|'],
+    ] as const) {
+      const edited = [...lines];
+      edited[i] = typed;
+      p.edit('a.pss', edited.join('\n'));
+      out.push(`${typed.trim()}\n${renderCompletions(p.completionsAt('a.pss'))}`);
+    }
+    await expect(out.join('\n\n')).toMatchFileSnapshot(golden('completion-31-initializers-typing'));
+  });
+});

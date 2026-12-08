@@ -60,9 +60,12 @@ export function getDefinition(
   }
 
   // A call of a generic constraint goes to the declaration pssparser linked
-  // it to: the nearest one by name, so an override in a subtype wins.
+  // it to: the nearest one by name, so an override in a subtype wins. A
+  // field reference does the same; this covers `.f` in an action
+  // initializer `{.f = v}`, whose field lives in another action's type.
   const ref = findExprIdAtPosition(ast, position);
-  if (ref && isGenericConstraint(ref.decl)) {
+  if (ref && (isGenericConstraint(ref.decl)
+    || (ref.decl instanceof Field && ref.decl.name !== ref))) {
     const name = ref.decl.name?.location;
     const loc = name && name.lineno >= 0 ? name : ref.decl.location;
     const fileUri = loc.lineno >= 0 ? index.getUriForFileId(loc.fileid) : undefined;

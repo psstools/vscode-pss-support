@@ -1,0 +1,44 @@
+[d1] a.pss:4:40-4:41
+@6:25
+---
+```pss
+rand int x
+```
+
+**Type:** int
+
+[d2] a.pss:4:52-4:53
+@6:33
+---
+```pss
+rand int y
+```
+
+**Type:** int
+
+[t1] a.pss:4:40-4:41
+@9:23
+---
+```pss
+rand int x
+```
+
+**Type:** int
+
+[t2] a.pss:4:52-4:53
+@10:29
+---
+```pss
+rand int y
+```
+
+**Type:** int
+
+[t3] a.pss:3:32-3:33
+@11:29
+---
+```pss
+rand int b
+```
+
+**Type:** int

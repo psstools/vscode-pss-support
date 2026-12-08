@@ -9,10 +9,9 @@ component /*[def:dev_c]*/dev_c {
         rand /*[ref:data_s]*/data_s payload;
 
         constraint c1 {
-            // Known gap: DefinitionService resolves type and action references
-            // but not field references inside constraint expressions, whether
-            // qualified (payload.addr) or bare. See assertKnownGaps().
-            payload./*[ref-gap:addr]*/addr > 0;
+            // A field reference in a constraint goes to the field pssparser
+            // linked it to, in another package's struct.
+            payload./*[ref:addr]*/addr > 0;
         }
     }
 }

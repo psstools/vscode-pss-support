@@ -110,6 +110,11 @@ export function getCompletions(
 
   // Line-prefix overrides take priority when detected.
   if (lineCtx) {
+    // Action initializer: `Inner a1 { .x = 1, .|`
+    if (lineCtx.initializer) {
+      return getInitializerCompletions(node, lineCtx.initializer, lineCtx.partial, index, text!);
+    }
+
     // Template parameter context: inside `Type<...>`
     if (lineCtx.templateContext) {
       return getTemplateParamCompletions(
@@ -207,6 +212,14 @@ interface TemplateContext {
   paramIndex: number;
 }
 
+/** The braces of an action initializer (or exec tag) the cursor is in. */
+interface InitializerContext {
+  /** Type named before `{`: `Inner a1 {`, `do Inner {`. */
+  typeName: string | null;
+  /** The only name before `{`, a handle or a type: `a1 {`, `a[1] {`, `tag {`. */
+  name: string | null;
+}
+
 interface LineContext {
   /** True when the cursor follows a `do` keyword. */
   afterDo: boolean;
@@ -220,6 +233,8 @@ interface LineContext {
   memberAccessPrefix: string[] | null;
   /** Template context when inside `Type<...>`. */
   templateContext: TemplateContext | null;
+  /** Set when the cursor follows `.` at the start of an initializer item. */
+  initializer: InitializerContext | null;
   /** Type category for inheritance position (after `action X :`). */
   inheritanceCategory: string | null;
   /** Partial identifier being typed after the last separator. */
@@ -245,6 +260,7 @@ export function parseLineContext(text: string, position: SourcePosition): LineCo
     qualifiedPrefix: null,
     memberAccessPrefix: null,
     templateContext: null,
+    initializer: null,
     inheritanceCategory: null,
     partial: '',
   };
@@ -254,6 +270,14 @@ export function parseLineContext(text: string, position: SourcePosition): LineCo
   if (atMatch) {
     result.afterAt = true;
     result.partial = atMatch[1] || '';
+    return result;
+  }
+
+  // Detect an action initializer item: `Inner a1 { .x = 1, .partial`
+  const init = detectInitializerContext(before);
+  if (init) {
+    result.initializer = init.context;
+    result.partial = init.partial;
     return result;
   }
 
@@ -312,6 +336,49 @@ export function parseLineContext(text: string, position: SourcePosition): LineCo
   }
 
   return result;
+}
+
+/** Words that can stand before `{` without starting an initializer. */
+const NON_INITIALIZER_HEADS = new Set([
+  'action', 'component', 'struct', 'buffer', 'resource', 'stream', 'state', 'package',
+  'constraint', 'activity', 'exec', 'function', 'enum', 'extend', 'covergroup', 'monitor',
+  'parallel', 'sequence', 'schedule', 'select', 'replicate', 'repeat', 'foreach', 'if', 'else',
+  'while', 'atomic', 'with', 'dynamic', 'abstract', 'annotation',
+]);
+
+/**
+ * Detect `.partial` at the start of an item inside the braces of an action
+ * initializer (`Inner a1 { .x = 1, .y`), a traversal initializer
+ * (`a1 { .x`, `do Inner { .x`) or an exec tag (`tag { .n`), and name what
+ * the braces initialize. Only the current line is scanned.
+ */
+function detectInitializerContext(
+  before: string,
+): { context: InitializerContext; partial: string } | null {
+  if (!/\.\w*$/.test(before)) return null;
+  // Find the unmatched `{`.
+  let depth = 0;
+  let brace = -1;
+  for (let i = before.length - 1; i >= 0 && brace < 0; i--) {
+    const ch = before[i];
+    if (ch === ')' || ch === ']' || ch === '}') depth++;
+    else if (ch === '(' || ch === '[') depth--;
+    else if (ch === '{') {
+      if (depth === 0) brace = i;
+      else depth--;
+    } else if (ch === ';' && depth === 0) return null;
+  }
+  if (brace < 0) return null;
+  const item = before.slice(brace + 1).match(/(?:^|,)\s*\.(\w*)$/);
+  if (!item) return null;
+
+  const head = before.slice(0, brace).trimEnd()
+    .match(/(?:\b(do)\s+)?@?([A-Za-z_][\w:]*)(?:\s+([A-Za-z_]\w*))?(?:\s*\[[^\]]*\])*$/);
+  if (!head || NON_INITIALIZER_HEADS.has(head[2])) return null;
+  const context: InitializerContext = head[1] || head[3]
+    ? { typeName: head[2], name: null }
+    : { typeName: null, name: head[2] };
+  return { context, partial: item[1] };
 }
 
 /** Scan backwards for an unmatched `<` to detect template param context. */
@@ -479,6 +546,88 @@ function getMemberAccessCompletions(
   return applyPartialFilter(results, partial);
 }
 
+/**
+ * Complete the field names an initializer `{.f = v}` can set: the data
+ * fields of the initialized action type (or exec-tag struct), inherited
+ * ones included.
+ */
+function getInitializerCompletions(
+  node: ScopeChild | null,
+  init: InitializerContext,
+  partial: string,
+  index: WorkspaceIndex,
+  text: string,
+): CompletionResult[] {
+  const root = index.getSymbolRoot();
+  if (!root) return [];
+
+  let typeName = init.typeName;
+  if (!typeName && init.name) {
+    typeName = handleTypeName(node, init.name, text) ?? init.name;
+  }
+  const typeScope = typeName ? resolveTypeScope(typeName, root) : null;
+  if (!typeScope) return [];
+
+  const results: CompletionResult[] = [];
+  const seen = new Set<string>();
+  const collect = (scope: Scope, sortPrefix: string) => {
+    for (const child of scope.children) {
+      const name = getNodeName(child);
+      if (!name || !(child instanceof Field) || seen.has(name)) continue;
+      seen.add(name);
+      results.push({ label: name, kind: CompletionKind.Field, detail: 'field', sortText: sortPrefix + name });
+    }
+  };
+  collect(typeScope, '0_');
+  if (typeScope instanceof TypeScope) {
+    walkSuperTypes(typeScope, root, (superScope) => collect(superScope, '1_'));
+  }
+  return applyPartialFilter(results, partial);
+}
+
+/**
+ * The type name of handle `name`: from the enclosing type's fields when
+ * there is a tree, otherwise from a `Type name` declaration in the text.
+ */
+function handleTypeName(node: ScopeChild | null, name: string, text: string): string | null {
+  const enclosing = findEnclosingNode(node, Action)
+    ?? findEnclosingNode(node, Struct)
+    ?? findEnclosingNode(node, Component);
+  if (enclosing instanceof Scope) {
+    const field = findFieldInScope(enclosing, name);
+    if (field) return getFieldTypeName(field);
+  }
+  const decl = text.match(new RegExp(`([A-Za-z_][\\w:]*)\\s+${name}\\s*[\\[;{]`));
+  return decl && !NON_INITIALIZER_HEADS.has(decl[1]) ? decl[1] : null;
+}
+
+/**
+ * Resolve a type name to its declaration scope: by qualified name first,
+ * then by simple name anywhere in the symbol tree (a type nested in a
+ * component, such as `pss_top::Inner`, used as `Inner`).
+ */
+function resolveTypeScope(name: string, root: RootSymbolScope): Scope | null {
+  const direct = findSymbolScope(name, root);
+  if (direct?.target instanceof Scope) return direct.target;
+  const simple = name.split('::').pop() ?? name;
+  const seen = new Set<SymbolScope>();
+  const search = (scope: SymbolScope): Scope | null => {
+    if (seen.has(scope)) return null;
+    seen.add(scope);
+    const idx = scope.symtab.get(simple);
+    const hit = idx !== undefined ? scope.children[idx] : null;
+    if (hit instanceof SymbolScope && hit.target instanceof Scope) return hit.target;
+    for (const child of scope.children) {
+      if (child instanceof SymbolScope) {
+        const found = search(child);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return search(root);
+}
+
 /** Find a field by name in a type's children. */
 function findFieldInScope(scope: Scope, name: string): ScopeChild | null {
   for (const child of scope.children) {
@@ -551,14 +700,14 @@ function walkSuperTypes(
   const superName = superRef.elems.map(e => e.id?.id ?? '').filter(Boolean).join('::');
   if (!superName) return;
 
-  const superSymScope = findSymbolScope(superName, root);
-  if (!superSymScope?.target || !(superSymScope.target instanceof Scope)) return;
+  const superScope = resolveTypeScope(superName, root);
+  if (!superScope || superScope === typeNode) return;
 
-  fn(superSymScope.target as Scope);
+  fn(superScope);
 
   // Recurse for deeper inheritance
-  if (superSymScope.target instanceof TypeScope) {
-    walkSuperTypes(superSymScope.target as TypeScope, root, fn);
+  if (superScope instanceof TypeScope) {
+    walkSuperTypes(superScope, root, fn);
   }
 }
 

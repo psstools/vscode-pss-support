@@ -71,7 +71,7 @@ describe('TestProject.fromFixture', () => {
     TestProject.fromFixture('cross-package').assertNoErrors();
   });
 
-  it('records field-reference navigation as a known gap', () => {
+  it('has no known navigation gaps left', () => {
     TestProject.fromFixture('cross-package').assertKnownGaps();
   });
 
