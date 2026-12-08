@@ -1,6 +1,5 @@
-// Ported from tests/test_rules.py. Not ported: nothing. Adapted: the shipped-registry pin asserts
-// only the rules of the modules ported so far (exprs, decls, stmts, constraints, activities); the full pssfmt set
-// is a skip until procedural (6d4c) is registered.
+// Ported from tests/test_rules.py. Not ported: nothing. Every pssfmt rule module is ported, so the
+// shipped-registry pin asserts the full pssfmt SHIPPED set.
 import { describe, it, expect } from 'vitest';
 
 import { parse, type CstApi, type CstNode } from '../../../../src/core/format/Cst.js';
@@ -26,7 +25,7 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-/** What `REGISTRY` holds with `decls`, `stmts` and `constraints` ported (pssfmt's `SHIPPED`, restricted). */
+/** What `REGISTRY` holds with every rule module ported (pssfmt's `SHIPPED`). */
 const SHIPPED_SO_FAR = new Set([
   'compilation_unit',
   'import_stmt',
@@ -63,6 +62,20 @@ const SHIPPED_SO_FAR = new Set([
   'activity_if_else_stmt',
   'action_handle_traversal_stmt',
   'action_type_traversal_stmt',
+  'procedural_if_else_stmt',
+  'procedural_foreach_stmt',
+  'procedural_repeat_stmt',
+  'function_decl',
+  'import_function',
+  'procedural_return_stmt',
+  'procedural_assignment_stmt',
+  'procedural_void_function_call_stmt',
+  'procedural_break_stmt',
+  'procedural_continue_stmt',
+  'procedural_yield_stmt',
+  'procedural_match_stmt',
+  'procedural_match_choice',
+  'exec_block',
 ]);
 
 const SAMPLES: Record<string, string> = {
@@ -177,7 +190,12 @@ describe('rules: the registry', () => {
   it('the shipped registry is untouched by these tests (rules ported so far)', () => {
     expect(new Set(REGISTRY.names())).toEqual(SHIPPED_SO_FAR);
   });
-  it.skip('the shipped registry is the full pssfmt SHIPPED set (needs procedural (6d4c))', () => {});
+  it('the shipped registry is the full pssfmt SHIPPED set', () => {
+    expect(REGISTRY.names().length).toBe(SHIPPED_SO_FAR.size);
+    for (const name of SHIPPED_SO_FAR) {
+      expect(REGISTRY.has(name)).toBe(true);
+    }
+  });
 });
 
 suite(title('rules: error nodes are never formatted'), () => {

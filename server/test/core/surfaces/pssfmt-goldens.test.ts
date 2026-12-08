@@ -30,10 +30,7 @@ function read(name: string, file: 'input.pss' | 'expected.pss'): string {
 const api = (await loadDevCstApi()) as CstApi;
 
 /** Cases that need rules not ported yet, with the reason they are skipped. */
-const PENDING: Record<string, string> = {
-  tier2_functions: 'needs procedural (6d4c)',
-  tier3_exec: 'needs procedural (6d4c)',
-};
+const PENDING: Record<string, string> = {};
 
 /**
  * Cases whose expected output is a fixed point today but whose input still needs an unported

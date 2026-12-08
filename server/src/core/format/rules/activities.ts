@@ -46,6 +46,7 @@ import { Verbatim, concat, text, type Layout } from '../layout/index.js';
 import { Construct, Site } from '../Style.js';
 import { block, effective, oneLine, reproduce, type Branch } from './decls.js';
 import { codeSpan } from './emit.js';
+import { nothingButWhitespaceBefore } from './procedural.js';
 import { EXPRESSION_COLON, EXPRESSION_VOCABULARY, sitesFor, type ExtraRules } from './exprs.js';
 import { WORD, emitSpan, floorGap, type TokenContext, type Vocabulary } from './tokens.js';
 import type { BuildContext, RuleRegistry } from './index.js';
@@ -343,16 +344,6 @@ function ifBranches(node: CstNode): [CstNode | null, CstNode | null] {
   return [thenBlock, elseStmt];
 }
 
-/** Whitespace only before code position `pos` (no comment to lose). */
-function cleanBefore(ctx: TokenContext, pos: number): boolean {
-  const code = ctx.trivia.codeIndices;
-  if (pos <= 0 || pos >= code.length) {
-    return false;
-  }
-  const run = [...ctx.trivia.of(code[pos - 1]).rawTrailing, ...ctx.trivia.of(code[pos]).rawLeading];
-  return run.every((tok) => tok.text.trim() === '');
-}
-
 /** An activity `if` chain, opened out or kept one line per branch. */
 function ifElse(ctx: BuildContext, node: CstNode): Layout {
   const opened = ifOpen(ctx, node);
@@ -432,8 +423,8 @@ function ifOpen(ctx: BuildContext, node: CstNode): Layout {
     const span = codeSpan(ctx.trivia, thenBlock);
     if (
       span === null ||
-      !cleanBefore(ctx, span[1] + 1) ||
-      !cleanBefore(ctx, span[1] + 2) ||
+      !nothingButWhitespaceBefore(ctx, span[1] + 1) ||
+      !nothingButWhitespaceBefore(ctx, span[1] + 2) ||
       otherwise instanceof Verbatim
     ) {
       return reproduce(ctx, node);

@@ -1,6 +1,5 @@
 // Ported from tests/test_one_line.py. Branches live in procedural code, activities and
-// constraints; the procedural rules are not ported yet, so the tests that need them are
-// `it.skip` with a 6d4c label, their bodies kept so they can be switched on as those rules land.
+// constraints.
 import { describe, it, expect } from 'vitest';
 
 import type { CstApi } from '../../../../src/core/format/Cst.js';
@@ -20,7 +19,6 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const PROCEDURAL = 'needs procedural (6d4c)';
 
 const fmt = (src: string, style: Style = DEFAULT_STYLE): string => formatSource(api, src, { style });
 const formatter = (s: string): string => fmt(s);
@@ -47,11 +45,11 @@ suite(title('oneLine: procedural'), () => {
     expect(fmt(inFunction(src))).toBe(inFunction(expected));
   });
 
-  it.skip.each([
+  it.each([
     ['if', 'if(n>0){n=0;}', 'if (n > 0) { n = 0; }'],
     ['foreach', 'foreach(i:arr){n+=i;}', 'foreach (i : arr) { n += i; }'],
     ['while', 'while(n<4){n+=1;}', 'while (n < 4) { n += 1; }'],
-  ])(`kept and normalised [%s] (${PROCEDURAL})`, (_id, src, expected) => {
+  ])(`kept and normalised [%s]`, (_id, src, expected) => {
     expect(fmt(inFunction(src))).toBe(inFunction(expected));
   });
 
@@ -60,36 +58,36 @@ suite(title('oneLine: procedural'), () => {
     expect(fmt(src)).toBe(src);
   });
 
-  it.skip(`an aligned brace column is kept (${PROCEDURAL})`, () => {
+  it(`an aligned brace column is kept`, () => {
     const src = inFunction('if(n==1)          {n = 0;}', 'else if (n == 22) { n = 3; }', 'else              { n = 9; }');
     expect(fmt(src)).toBe(
       inFunction('if (n == 1)       { n = 0; }', 'else if (n == 22) { n = 3; }', 'else              { n = 9; }'),
     );
   });
 
-  it.skip(`an unaligned brace column is not invented (${PROCEDURAL})`, () => {
+  it(`an unaligned brace column is not invented`, () => {
     const src = inFunction('if (n == 1)  { n = 0; }', 'else if (n == 22) { n = 3; }');
     expect(fmt(src)).toBe(inFunction('if (n == 1) { n = 0; }', 'else if (n == 22) { n = 3; }'));
   });
 
-  it.skip(`an assignment column is not carried inline (${PROCEDURAL})`, () => {
+  it(`an assignment column is not carried inline`, () => {
     expect(fmt(inFunction('if (n > 0) { n  -=  1; }'))).toBe(inFunction('if (n > 0) { n -= 1; }'));
   });
 
-  it.skip.each([
+  it.each([
     ['broken-body', 'if (n > 0) {\n            n = 0; }'],
     ['broken-header', 'if (n > 0)\n        { n = 0; }'],
-  ])(`a broken branch opens out [%s] (${PROCEDURAL})`, (_id, src) => {
+  ])(`a broken branch opens out [%s]`, (_id, src) => {
     expect(fmt(inFunction(src))).toBe(inFunction('if (n > 0) {', '    n = 0;', '}'));
   });
 
-  it.skip(`two statements open out (${PROCEDURAL})`, () => {
+  it(`two statements open out`, () => {
     expect(fmt(inFunction('if (n > 0) { n = 0; n = 1; }'))).toBe(
       inFunction('if (n > 0) {', '    n = 0;', '    n = 1;', '}'),
     );
   });
 
-  it.skip(`a comment inside opens out (${PROCEDURAL})`, () => {
+  it(`a comment inside opens out`, () => {
     const out = fmt(inFunction('if (n > 0) { /* why */ n = 0; }'));
     expect(out).not.toContain('if (n > 0) { /* why */ n = 0; }');
     expect(out).toContain('/* why */');
@@ -102,13 +100,13 @@ suite(title('oneLine: procedural'), () => {
     expect(result.text).toContain('/* why */');
   });
 
-  it.skip(`a mixed chain opens whole (${PROCEDURAL})`, () => {
+  it(`a mixed chain opens whole`, () => {
     const src = inFunction('if (n == 1) { n = 0; }', 'else {', '    n = 9;', '}');
     expect(fmt(src)).toBe(inFunction('if (n == 1) {', '    n = 0;', '} else {', '    n = 9;', '}'));
   });
 
   // The *second* line is the wide one, so this fails if only the group's first line is measured.
-  it.skip(`too wide opens the whole chain (${PROCEDURAL})`, () => {
+  it(`too wide opens the whole chain`, () => {
     const src = inFunction('if (n == 1) { n = 0; }', 'else { n = 1234567890 + 1234567890; }');
     const narrow = new Style({ printWidth: 40 });
     expect(fmt(src, narrow)).toBe(
@@ -174,7 +172,7 @@ suite(title('oneLine: trailing comments'), () => {
     expect(fmt(src)).toBe(src);
   });
 
-  it.skip(`a ragged comment column is flushed (${PROCEDURAL})`, () => {
+  it(`a ragged comment column is flushed`, () => {
     const src = inFunction(
       'if (n == 1) { n = 0; } // case 1',
       'else if (n == 2) { n = 3; }   // case 2',
@@ -229,7 +227,7 @@ suite(title('oneLine: comment column across constructs'), () => {
     expect(fmt(src)).toBe(src);
   });
 
-  it.skip(`a ragged column is flushed (${PROCEDURAL})`, () => {
+  it(`a ragged column is flushed`, () => {
     const src = inFunction(
       'if (n == 1) {      // case 1',
       '    n = 0;',

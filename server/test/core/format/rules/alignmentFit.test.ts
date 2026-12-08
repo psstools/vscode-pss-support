@@ -1,6 +1,5 @@
 // Ported from tests/test_alignment_fit.py. `ASSIGNMENTS` is a function body, laid out by the
-// procedural rules (6d4): the test that needs it *formatted* is `it.skip`; the safety and
-// idempotence checks on it run now, against the verbatim fallback.
+// procedural rules.
 import { describe, it, expect } from 'vitest';
 
 import type { CstApi } from '../../../../src/core/format/Cst.js';
@@ -20,7 +19,6 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const RULES_6D4 = 'needs procedural (6d4c)';
 
 // The reported shape. The second line is 83 columns with its padding and 66 flush-left.
 const TABLE = `package p {
@@ -95,7 +93,7 @@ suite(title('alignment fit'), () => {
     expect(fmt(TABLE, style(AlignMode.FLUSH_LEFT))).toBe(FLUSH);
   });
 
-  it.skip(`flush left joins the assignment at exactly the width (${RULES_6D4})`, () => {
+  it(`flush left joins the assignment at exactly the width`, () => {
     const got = fmt(ASSIGNMENTS, style(AlignMode.FLUSH_LEFT));
     expect(Math.max(...got.split('\n').map((l) => l.length)), got).toBe(80);
   });

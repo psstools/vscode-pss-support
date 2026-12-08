@@ -1,5 +1,4 @@
-// Ported from tests/test_escaped.py. The match-arm composition site is `it.skip`: it lives in the
-// procedural rules, which are not ported yet (6d4).
+// Ported from tests/test_escaped.py.
 import { describe, it, expect } from 'vitest';
 
 import { parse, type CstApi } from '../../../../src/core/format/Cst.js';
@@ -23,7 +22,6 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const RULES_6D4 = 'needs procedural (6d4c)';
 
 /** Every gap the rules can reach configured to zero, so a floor cannot hide behind the default. */
 const TIGHT = DEFAULT_STYLE.evolve({
@@ -118,7 +116,7 @@ suite(title('escaped: every composition site'), () => {
     expect(out).toContain('\\esc {');
   });
 
-  it.skip(`a match arm meets its statement (${RULES_6D4})`, () => {
+  it(`a match arm meets its statement`, () => {
     const out = assertSafe(
       'component c {\n    function void f() {\n        match (n) {\n            [0]: \\esc = 1;\n' +
         '        }\n    }\n}\n',

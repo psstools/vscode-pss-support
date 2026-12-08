@@ -1,5 +1,4 @@
-// Ported from tests/test_commitments.py. One of the three collapse tests is `it.skip`: function
-// bodies are laid out by the procedural rules, not ported yet (6d4c).
+// Ported from tests/test_commitments.py.
 import { describe, it, expect } from 'vitest';
 
 import type { CstApi } from '../../../../src/core/format/Cst.js';
@@ -17,7 +16,6 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const PROCEDURAL = 'needs procedural (6d4c)';
 
 const fmt = (src: string): string => formatSource(api, src);
 
@@ -32,7 +30,7 @@ suite(title('commitments: a body is never collapsed'), () => {
     );
   });
 
-  it.skip(`a one line function body opens out (${PROCEDURAL})`, () => {
+  it(`a one line function body opens out`, () => {
     expect(fmt('component c {\n    function void f() { g(); }\n}\n')).toBe(
       'component c {\n    function void f() {\n        g();\n    }\n}\n',
     );

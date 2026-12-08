@@ -66,14 +66,8 @@ const PROBES: [string, Table, string, Table][] = [
   ['alignment_group_boundary', { alignment_group_boundary: 'none' }, BOUNDARY, {}],
 ];
 
-/**
- * Probes whose source is a statement in a function body: laid out by the 6d4 rules, verbatim
- * until then, so the option is wired (see wrapping.test.ts) but not yet observable here.
- */
-const PENDING_PROBES: Record<string, string> = {
-  pack_arguments: 'needs 6d4 rules',
-  align_after_open_bracket: 'needs 6d4 rules',
-};
+/** Probes not yet observable, with the reason. Empty since the procedural rules (6d4c) landed. */
+const PENDING_PROBES: Record<string, string> = {};
 
 describe('config: every option does something', () => {
   for (const [key, reason] of Object.entries(PENDING_PROBES)) {

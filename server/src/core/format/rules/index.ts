@@ -26,6 +26,7 @@ import { codeSpan, spanText, type Spanned } from './emit.js';
 import * as activities from './activities.js';
 import * as constraints from './constraints.js';
 import * as decls from './decls.js';
+import * as procedural from './procedural.js';
 import * as stmts from './stmts.js';
 import type { TokenContext } from './tokens.js';
 
@@ -260,11 +261,11 @@ export function formatSource(api: CstApi, src: string, options: BuildOptions = {
 // Registered last, by an explicit call rather than by import side effect, so
 // the shipped formatter's contents never depend on import order. pssfmt
 // registers, in this order: decls, procedural, stmts, constraints, activities.
-// Ported so far: `exprs` (no builders of its own -- a helper for the others),
-// `decls`, `stmts`, `constraints` and `activities`. Still to come, as
-// `<module>.register(REGISTRY)`:
-//   - procedural  (6d4c) -- between decls and stmts
+// Every pssfmt rule module is now ported: `exprs` (no builders of its own -- a
+// helper for the others), `decls`, `procedural`, `stmts`, `constraints` and
+// `activities`.
 decls.register(REGISTRY);
+procedural.register(REGISTRY);
 stmts.register(REGISTRY);
 constraints.register(REGISTRY);
 activities.register(REGISTRY);
