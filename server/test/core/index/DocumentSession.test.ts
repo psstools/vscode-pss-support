@@ -88,15 +88,30 @@ describe('DocumentSession', () => {
     expect(entry!.diagnostics.some(d => d.code === 'PSS002')).toBe(true);
   });
 
-  it('clears diagnostics and drops the file on close', () => {
-    const { index, timer, session, published } = setup();
-    session.didChangeContent(URI, 'component c { }');
+  // Step 3 item 1: didClose drops a file that is still on disk, so every file
+  // using its symbols gains "unknown type". This test used to assert the drop.
+  it.fails('keeps an on-disk file on close, reverted to its disk contents', () => {
+    const { index, timer, session } = setup();
+    index.addFile(URI, 'component c { }');   // loaded from disk at startup
+    session.didChangeContent(URI, 'component c_edited { }');
     timer.advance(300);
 
     session.didClose(URI);
 
-    expect(index.getAST(URI)).toBeUndefined();
-    expect(published.at(-1)).toEqual({ uri: URI, diagnostics: [] });
+    expect(index.getAST(URI)).toBeDefined();
+    expect(index.getText(URI)).toBe('component c { }');
+  });
+
+  it('clears diagnostics and drops a file that was never on disk on close', () => {
+    const { index, timer, session, published } = setup();
+    const untitled = 'untitled:Untitled-1';
+    session.didChangeContent(untitled, 'component c { }');
+    timer.advance(300);
+
+    session.didClose(untitled);
+
+    expect(index.getAST(untitled)).toBeUndefined();
+    expect(published.at(-1)).toEqual({ uri: untitled, diagnostics: [] });
   });
 
   it('cancels pending work on close', () => {
