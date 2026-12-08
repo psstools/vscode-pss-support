@@ -32,7 +32,7 @@ import {
 import { DefinitionResult } from '../types/DefinitionResult.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
-import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
+import { findAnnotationAtPosition, findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
 import { declarationOf, findSymbolScope, resolveTypeAtPosition } from '../ast/SymbolLookup.js';
 import { lspChar } from '../ast/SourceLoc.js';
 
@@ -49,11 +49,18 @@ export function getDefinition(
   const ast = index.getAST(uri);
   if (!ast) return [];
 
-  const node = findNodeAtPosition(ast, position);
-  if (!node) return [];
-
   const root = index.getSymbolRoot();
   if (!root) return [];
+
+  // `@a` names an annotation type; resolve that before the element it annotates.
+  const annotation = findAnnotationAtPosition(ast, position);
+  if (annotation?.type) {
+    const res = resolveTypeIdentifierAtPosition(annotation.type, position, root, index);
+    return res ? [res] : [];
+  }
+
+  const node = findNodeAtPosition(ast, position);
+  if (!node) return [];
 
   const results: DefinitionResult[] = [];
 

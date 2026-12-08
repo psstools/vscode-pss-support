@@ -1,0 +1,9 @@
+Package p @1:1
+  Annotation desc_c @3:5 -- annotation
+    Field text @4:16
+    Field priority @5:13
+  Annotation owner_c @7:5 -- annotation
+    Field team @8:16
+  Buffer data_b @11:5
+    Field size @13:18 -- rand
+    Field flag @15:19 -- rand

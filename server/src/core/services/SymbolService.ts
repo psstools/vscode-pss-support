@@ -55,7 +55,7 @@ function getSymbolKind(node: ScopeChild): SymbolKind | null {
   if (node instanceof EnumDecl) return SymbolKind.Enum;
   if (node instanceof PackageScope) return SymbolKind.Package;
   if (node instanceof Field) return SymbolKind.Field;
-  if (node instanceof AnnotationDecl) return SymbolKind.Struct; // No specific kind
+  if (node instanceof AnnotationDecl) return SymbolKind.Annotation;
   if (node instanceof TypedefDeclaration) return SymbolKind.TypeDef;
   if (node instanceof FunctionDefinition) return SymbolKind.Function;
   if (node instanceof ActivityDecl) return SymbolKind.Activity;
@@ -89,6 +89,9 @@ function nodeToSymbol(node: ScopeChild): DocumentSymbol | null {
   // Add detail
   if (node instanceof Action && node.is_abstract) {
     sym.detail = 'abstract';
+  }
+  if (node instanceof AnnotationDecl) {
+    sym.detail = 'annotation';
   }
   if (node instanceof Field) {
     const rand = (node.attr & flags.FieldAttr.Rand) ? 'rand ' : '';

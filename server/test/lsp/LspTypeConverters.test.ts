@@ -42,6 +42,7 @@ const EXPECTED_SYMBOL_KINDS: Record<SymbolKind, LspSymbolKind> = {
   [SymbolKind.Covergroup]: LspSymbolKind.Namespace,
   [SymbolKind.Pool]: LspSymbolKind.Array,
   [SymbolKind.ExecBlock]: LspSymbolKind.Constructor,
+  [SymbolKind.Annotation]: LspSymbolKind.Struct,
 };
 
 /** Numeric members of a TS numeric enum (the reverse mapping adds string keys). */

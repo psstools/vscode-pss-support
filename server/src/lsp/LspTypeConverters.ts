@@ -28,6 +28,8 @@ export function convertSymbolKind(kind: SymbolKind): LspSymbolKind {
     case SymbolKind.Covergroup: return LspSymbolKind.Namespace;
     case SymbolKind.Pool: return LspSymbolKind.Array;
     case SymbolKind.ExecBlock: return LspSymbolKind.Constructor;
+    // LSP has no decorator kind; an annotation type is a struct of parameters.
+    case SymbolKind.Annotation: return LspSymbolKind.Struct;
   }
 }
 

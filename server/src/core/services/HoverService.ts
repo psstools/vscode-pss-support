@@ -37,7 +37,7 @@ import { HoverResult } from '../types/HoverResult.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { SourceRange } from '../types/SourceRange.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
-import { findNodeAtPosition, getNodeName, getNodeSignature } from '../ast/ASTUtils.js';
+import { findAnnotationAtPosition, findNodeAtPosition, getNodeName, getNodeSignature } from '../ast/ASTUtils.js';
 import { resolveTypeAtPosition, findSymbolScope } from '../ast/SymbolLookup.js';
 import { lspChar } from '../ast/SourceLoc.js';
 
@@ -53,10 +53,28 @@ export function getHover(
   const ast = index.getAST(uri);
   if (!ast) return undefined;
 
+  const root = index.getSymbolRoot();
+
+  // `@a` names an annotation type: show the type, ranged over the name.
+  const annotation = findAnnotationAtPosition(ast, position);
+  if (annotation?.type) {
+    const decl = root ? resolveTypeAtPosition(annotation.type, position, root) : null;
+    const contents = decl ? buildHoverContent(decl, index, uri) : null;
+    if (!contents) return undefined;
+    const elems = annotation.type.elems;
+    const first = elems[0].id?.location;
+    const last = elems[elems.length - 1].id?.location;
+    const range: SourceRange | undefined = first && last && first.lineno >= 0
+      ? {
+          start: { line: first.lineno - 1, character: lspChar(first) - 1 },
+          end: { line: last.lineno - 1, character: lspChar(last) + (last.extent > 0 ? last.extent : 1) },
+        }
+      : undefined;
+    return { contents, range };
+  }
+
   const node = findNodeAtPosition(ast, position);
   if (!node) return undefined;
-
-  const root = index.getSymbolRoot();
 
   // Try resolving a type reference at the cursor position first
   const resolved = root ? resolveTypeRefForHover(node, position, root) : null;
@@ -205,8 +223,17 @@ function getSignatureLine(node: ScopeChild): string | null {
   }
 
   if (node instanceof AnnotationDecl) {
+    // The parameters are the point of an annotation type: list them.
     const name = node.name?.id ?? '?';
-    return `annotation ${name}`;
+    const superPart = node.super_t
+      ? ' : ' + node.super_t.elems.map(e => e.id?.id).join('::')
+      : '';
+    const fields = node.children
+      .filter((c): c is Field => c instanceof Field)
+      .map(f => `    ${getDataTypeName(f.type)} ${f.name?.id ?? '?'};`);
+    return fields.length > 0
+      ? `annotation ${name}${superPart} {\n${fields.join('\n')}\n}`
+      : `annotation ${name}${superPart} { }`;
   }
 
   if (node instanceof PackageScope) {

@@ -20,6 +20,7 @@ export enum SymbolKind {
   Covergroup = 17,
   Pool = 18,
   ExecBlock = 19,
+  Annotation = 20,
 }
 
 export interface DocumentSymbol {

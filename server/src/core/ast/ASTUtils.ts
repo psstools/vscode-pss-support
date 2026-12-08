@@ -14,6 +14,7 @@ import {
   enums,
   flags,
   SymbolChildrenScope,
+  Annotation,
 } from './generated/index.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { lspChar } from './SourceLoc.js';
@@ -191,4 +192,43 @@ export function prettyPrint(node: ScopeChild, indent: number = 0): string {
   }
 
   return result;
+}
+
+/**
+ * The annotation application (`@a`, `@p::a {.f = 1}`) whose type name is
+ * under the cursor, if any.
+ *
+ * Annotations hang off the element they annotate (`node.annotations`), not
+ * off the scope's child list, and they sit *before* the element's name, so
+ * `findNodeAtPosition` hands a cursor on `@a` to whatever was declared above
+ * it. Asking here first lets definition and hover resolve the annotation
+ * type instead. The `@` itself counts as part of the name.
+ */
+export function findAnnotationAtPosition(root: Scope, pos: SourcePosition): Annotation | null {
+  function hits(a: Annotation): boolean {
+    const elems = a.type?.elems ?? [];
+    for (let i = 0; i < elems.length; i++) {
+      const loc = elems[i].id?.location;
+      if (!loc || loc.lineno < 0 || loc.lineno - 1 !== pos.line) continue;
+      const start = lspChar(loc) - (i === 0 ? 1 : 0);
+      const end = lspChar(loc) + (loc.extent > 0 ? loc.extent : (elems[i].id?.id?.length ?? 1));
+      if (pos.character >= start && pos.character <= end) return true;
+    }
+    return false;
+  }
+
+  function visit(node: ScopeChild): Annotation | null {
+    if (node instanceof Annotation && hits(node)) return node;
+    for (const a of node.annotations ?? []) {
+      if (hits(a)) return a;
+    }
+    const children = node instanceof Scope || node instanceof SymbolChildrenScope ? node.children : [];
+    for (const child of children) {
+      const found = visit(child);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  return visit(root);
 }

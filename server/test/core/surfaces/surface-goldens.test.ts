@@ -150,3 +150,69 @@ describe('surface goldens: definitions', () => {
       .toMatchFileSnapshot(golden('definition-cross-file'));
   });
 });
+
+describe('surface goldens: annotations (PSS 3.1)', () => {
+  const source = [
+    'package p {',
+    '    /// Describes an element.',
+    '    annotation desc_c {',
+    '        string text;',
+    '        int priority = 0;',
+    '    }',
+    '    annotation owner_c : desc_c {',
+    '        string team;',
+    '    }',
+    '    @desc_c {.text = "bytes", .priority = 3}',
+    '    buffer data_b {',
+    '        @/*[use]*/owner_c {.text = "size", .team = "dv"}',
+    '        rand int size;',
+    '        @p::/*[qual]*/desc_c {.text = "flag"}',
+    '        rand bool flag;',
+    '    }',
+    '}',
+  ].join('\n');
+  const project = () => TestProject.fromFiles({ 'a.pss': source });
+
+  it('annotation types appear in the outline', async () => {
+    await expect(renderDocumentSymbols(project().documentSymbols('a.pss')))
+      .toMatchFileSnapshot(golden('outline-annotations'));
+  });
+
+  it('the annotated file has no diagnostics', () => {
+    expect(renderDiagnostics(project().diagnostics('a.pss'))).toBe('(no diagnostics)');
+  });
+
+  // The LRM has tools ignore annotations they do not recognise. pssparser
+  // says so with a LINT403 warning ("annotation disregarded"); never an error.
+  it('an unknown annotation is at most a warning, never an error', () => {
+    const p = TestProject.fromFiles({
+      'a.pss': 'package p {\n    struct s {\n        @no_such_annotation {.x = 1}\n        int f;\n    }\n}',
+    });
+    expect(renderDiagnostics(p.diagnostics('a.pss'))).not.toMatch(/error\[/);
+  });
+
+  it('@name goes to the annotation declaration', async () => {
+    const p = project();
+    const defs = [
+      ...p.definitionAt('a.pss', 'use'),
+      ...p.definitionAt('a.pss', 'qual'),
+    ];
+    await expect(renderDefinitions(defs, namer(p)))
+      .toMatchFileSnapshot(golden('definition-annotation'));
+  });
+
+  it('hover over @name shows the annotation type and its fields', async () => {
+    const p = project();
+    await expect([renderHover(p.hoverAt('a.pss', 'use')), renderHover(p.hoverAt('a.pss', 'qual'))].join('\n\n'))
+      .toMatchFileSnapshot(golden('hover-annotation'));
+  });
+
+  it('completion after @ offers annotation types, including the standard library ones', async () => {
+    const p = project();
+    p.edit('a.pss', source
+      .replace('@/*[use]*/owner_c {.text = "size", .team = "dv"}', '@|')
+      .replace('/*[qual]*/', ''));
+    await expect(renderCompletions(p.completionsAt('a.pss')))
+      .toMatchFileSnapshot(golden('completions-annotation'));
+  });
+});
