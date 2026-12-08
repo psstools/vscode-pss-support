@@ -1,5 +1,5 @@
-// Ported from tests/test_commitments.py. Two of the three collapse tests are `it.skip`: function
-// and activity bodies are laid out by rules not ported yet (6d4).
+// Ported from tests/test_commitments.py. One of the three collapse tests is `it.skip`: function
+// bodies are laid out by the procedural rules, not ported yet (6d4c).
 import { describe, it, expect } from 'vitest';
 
 import type { CstApi } from '../../../../src/core/format/Cst.js';
@@ -17,7 +17,7 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const RULES_6D4 = 'needs 6d4 rules';
+const PROCEDURAL = 'needs procedural (6d4c)';
 
 const fmt = (src: string): string => formatSource(api, src);
 
@@ -32,13 +32,13 @@ suite(title('commitments: a body is never collapsed'), () => {
     );
   });
 
-  it.skip(`a one line function body opens out (${RULES_6D4})`, () => {
+  it.skip(`a one line function body opens out (${PROCEDURAL})`, () => {
     expect(fmt('component c {\n    function void f() { g(); }\n}\n')).toBe(
       'component c {\n    function void f() {\n        g();\n    }\n}\n',
     );
   });
 
-  it.skip(`an activity block opens out (${RULES_6D4})`, () => {
+  it('an activity block opens out', () => {
     expect(fmt('component c {\n    action a {\n        activity { do b; }\n    }\n}\n')).toBe(
       'component c {\n    action a {\n        activity {\n            do b;\n        }\n    }\n}\n',
     );

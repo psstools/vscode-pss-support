@@ -20,7 +20,7 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const RULES_6D4 = 'needs 6d4 rules';
+const RULES_6D4 = 'needs procedural (6d4c)';
 
 // The reported shape. The second line is 83 columns with its padding and 66 flush-left.
 const TABLE = `package p {

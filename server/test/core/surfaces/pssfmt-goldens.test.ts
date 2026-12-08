@@ -31,10 +31,8 @@ const api = (await loadDevCstApi()) as CstApi;
 
 /** Cases that need rules not ported yet, with the reason they are skipped. */
 const PENDING: Record<string, string> = {
-  tier2_activities: 'needs 6d4/6d5 rules',
-  tier2_functions: 'needs 6d4/6d5 rules',
-  tier3_exec: 'needs 6d4/6d5 rules',
-  tier3_templates: 'needs 6d4/6d5 rules',
+  tier2_functions: 'needs procedural (6d4c)',
+  tier3_exec: 'needs procedural (6d4c)',
 };
 
 /**

@@ -1,6 +1,6 @@
 // Ported from tests/test_rules.py. Not ported: nothing. Adapted: the shipped-registry pin asserts
-// only the rules of the modules ported so far (exprs, decls, stmts, constraints); the full pssfmt set
-// is a skip until procedural/activities (6d4) are registered.
+// only the rules of the modules ported so far (exprs, decls, stmts, constraints, activities); the full pssfmt set
+// is a skip until procedural (6d4c) is registered.
 import { describe, it, expect } from 'vitest';
 
 import { parse, type CstApi, type CstNode } from '../../../../src/core/format/Cst.js';
@@ -52,6 +52,17 @@ const SHIPPED_SO_FAR = new Set([
   'soft_constraint_item',
   'default_constraint',
   'default_disable_constraint',
+  'activity_declaration',
+  'activity_sequence_block_stmt',
+  'activity_parallel_stmt',
+  'activity_schedule_stmt',
+  'activity_select_stmt',
+  'activity_repeat_stmt',
+  'activity_bind_stmt',
+  'activity_labeled_stmt',
+  'activity_if_else_stmt',
+  'action_handle_traversal_stmt',
+  'action_type_traversal_stmt',
 ]);
 
 const SAMPLES: Record<string, string> = {
@@ -166,7 +177,7 @@ describe('rules: the registry', () => {
   it('the shipped registry is untouched by these tests (rules ported so far)', () => {
     expect(new Set(REGISTRY.names())).toEqual(SHIPPED_SO_FAR);
   });
-  it.skip('the shipped registry is the full pssfmt SHIPPED set (needs procedural/activity rules (6d4))', () => {});
+  it.skip('the shipped registry is the full pssfmt SHIPPED set (needs procedural (6d4c))', () => {});
 });
 
 suite(title('rules: error nodes are never formatted'), () => {

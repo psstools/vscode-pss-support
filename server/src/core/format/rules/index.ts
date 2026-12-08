@@ -23,6 +23,7 @@ import type { RenderOptions } from '../layout/engine.js';
 import { DEFAULT_STYLE, LineEnding, type Style } from '../Style.js';
 import { TriviaMap } from '../Trivia.js';
 import { codeSpan, spanText, type Spanned } from './emit.js';
+import * as activities from './activities.js';
 import * as constraints from './constraints.js';
 import * as decls from './decls.js';
 import * as stmts from './stmts.js';
@@ -260,10 +261,10 @@ export function formatSource(api: CstApi, src: string, options: BuildOptions = {
 // the shipped formatter's contents never depend on import order. pssfmt
 // registers, in this order: decls, procedural, stmts, constraints, activities.
 // Ported so far: `exprs` (no builders of its own -- a helper for the others),
-// `decls`, `stmts` and `constraints`. Still to come, each as
+// `decls`, `stmts`, `constraints` and `activities`. Still to come, as
 // `<module>.register(REGISTRY)`:
-//   - procedural  (6d4) -- between decls and stmts
-//   - activities  (6d4) -- after constraints
+//   - procedural  (6d4c) -- between decls and stmts
 decls.register(REGISTRY);
 stmts.register(REGISTRY);
 constraints.register(REGISTRY);
+activities.register(REGISTRY);
