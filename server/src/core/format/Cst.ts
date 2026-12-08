@@ -100,6 +100,8 @@ export class Token {
   readonly channel: number;
   /** 1-based line of the token's first character. */
   readonly line: number;
+  /** 0-based column in code points (pssparser's `col`). */
+  readonly col: number;
   /** UTF-16 offset of the first character, inclusive. */
   readonly start: number;
   /** UTF-16 offset just past the token. */
@@ -113,6 +115,7 @@ export class Token {
     this.typeName = typeName;
     this.channel = raw.channel;
     this.line = raw.line;
+    this.col = raw.col;
     this.start = raw.utf16Start;
     this.end = raw.utf16End;
     this.text = raw.text;

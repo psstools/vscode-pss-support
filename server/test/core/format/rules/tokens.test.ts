@@ -1,5 +1,6 @@
-// Ported from tests/test_tokens.py. Every test there that goes through `format_source` needs the rule
-// driver (pssfmt `rules/__init__.py`), which is not ported yet, so those are `it.skip` (RULES_DRIVER).
+// Ported from tests/test_tokens.py. Every test there that goes through `format_source` formats an
+// import, a declaration header or a declaration body -- all `decls` rules, not ported yet -- so those
+// are `it.skip` (DECLS_RULES). The driver is ported; without `decls` they would pass vacuously.
 // Ported live: the `must_separate` tables and the WORD sentinel test. Added here (no Python
 // counterpart): direct `emitSpan` checks over the import vocabulary, using the dev parser, so the
 // emitter is exercised before the driver lands.
@@ -27,7 +28,7 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const RULES_DRIVER = 'needs rules driver (6d3b)';
+const DECLS_RULES = 'needs decls rules (6d3c)';
 
 /** The two attributes `mustSeparate` reads. */
 const tok = (text: string, typeName = 'ID'): TokenLike => ({ text, typeName });
@@ -38,19 +39,19 @@ const tok = (text: string, typeName = 'ID'): TokenLike => ({ text, typeName });
 
 describe('tokens: normalisation', () => {
   for (const id of ['already-canonical', 'spaced-out', 'wildcard', 'wrapped']) {
-    it.skip(`an import is written out [${id}] (${RULES_DRIVER})`, () => {});
+    it.skip(`an import is written out [${id}] (${DECLS_RULES})`, () => {});
   }
-  it.skip(`the wildcard is not multiplication (${RULES_DRIVER})`, () => {});
+  it.skip(`the wildcard is not multiplication (${DECLS_RULES})`, () => {});
   for (const id of ['extra-space', 'tight-colon', 'spaced-out', 'pure', 'wrapped', 'action']) {
-    it.skip(`a header is written out [${id}] (${RULES_DRIVER})`, () => {});
+    it.skip(`a header is written out [${id}] (${DECLS_RULES})`, () => {});
   }
 });
 
 describe('tokens: the gaps come from the style', () => {
-  it.skip(`the inheritance colon follows its site (${RULES_DRIVER})`, () => {});
-  it.skip(`the scope resolution gap follows its site (${RULES_DRIVER})`, () => {});
-  it.skip(`the semicolon gap follows its site (${RULES_DRIVER})`, () => {});
-  it.skip(`a gap is the maximum not the sum (${RULES_DRIVER})`, () => {});
+  it.skip(`the inheritance colon follows its site (${DECLS_RULES})`, () => {});
+  it.skip(`the scope resolution gap follows its site (${DECLS_RULES})`, () => {});
+  it.skip(`the semicolon gap follows its site (${DECLS_RULES})`, () => {});
+  it.skip(`a gap is the maximum not the sum (${DECLS_RULES})`, () => {});
 });
 
 // ---------------------------------------------------------------------------
@@ -82,10 +83,10 @@ describe('tokens: tokens never merge', () => {
     expect(mustSeparate(left, right)).toBe(expected);
   });
 
-  it.skip(`an escaped identifier survives a zero gap style (${RULES_DRIVER})`, () => {});
-  it.skip(`an escaped identifier is delimited on the left too (${RULES_DRIVER})`, () => {});
+  it.skip(`an escaped identifier survives a zero gap style (${DECLS_RULES})`, () => {});
+  it.skip(`an escaped identifier is delimited on the left too (${DECLS_RULES})`, () => {});
   for (let i = 0; i < 4; i++) {
-    it.skip(`a zero everywhere style still emits valid tokens [${i}] (${RULES_DRIVER})`, () => {});
+    it.skip(`a zero everywhere style still emits valid tokens [${i}] (${DECLS_RULES})`, () => {});
   }
 });
 
@@ -95,26 +96,26 @@ describe('tokens: tokens never merge', () => {
 
 describe('tokens: it declines rather than guesses', () => {
   for (const id of ['declaration', 'import']) {
-    it.skip(`a same line comment is left alone [${id}] (${RULES_DRIVER})`, () => {});
+    it.skip(`a same line comment is left alone [${id}] (${DECLS_RULES})`, () => {});
   }
   for (const id of ['before-brace', 'mid-header', 'block-before-brace', 'import-before-scope', 'import-after-keyword']) {
-    it.skip(`an own line comment is left alone [${id}] (${RULES_DRIVER})`, () => {});
+    it.skip(`an own line comment is left alone [${id}] (${DECLS_RULES})`, () => {});
   }
-  it.skip(`an import function is not an import statement (${RULES_DRIVER})`, () => {});
+  it.skip(`an import function is not an import statement (${DECLS_RULES})`, () => {});
 });
 
 describe('tokens: no token is ever lost', () => {
   for (let i = 0; i < 7; i++) {
-    it.skip(`the tokens survive [${i}] (${RULES_DRIVER})`, () => {});
+    it.skip(`the tokens survive [${i}] (${DECLS_RULES})`, () => {});
   }
   for (let i = 0; i < 3; i++) {
-    it.skip(`output is stable [${i}] (${RULES_DRIVER})`, () => {});
+    it.skip(`output is stable [${i}] (${DECLS_RULES})`, () => {});
   }
 });
 
 describe('tokens: the caller can override a site', () => {
-  it.skip(`one token type two gaps (${RULES_DRIVER})`, () => {});
-  it.skip(`an override beats the vocabulary entry (${RULES_DRIVER})`, () => {});
+  it.skip(`one token type two gaps (${DECLS_RULES})`, () => {});
+  it.skip(`an override beats the vocabulary entry (${DECLS_RULES})`, () => {});
 });
 
 it('the WORD sentinel is not a site', () => {
