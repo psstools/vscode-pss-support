@@ -2,6 +2,62 @@
 
 ## Unreleased
 
+### PSS 3.1
+- Parsing uses pssparser 3.7.2 (PSS 3.1), run in-process as WebAssembly. The
+  prebuilt package is the default; `npm run bootstrap:source` builds the
+  parser from source instead.
+- Syntax colouring knows every 3.1 keyword, from one shared keyword list.
+  Annotations (`@name`), template regions in `"""` strings (`{{ }}`, `{% %}`,
+  `{# #}`), exec tags and 3.1 number literals (floats, `32'hFF`, `1_000`) are
+  coloured; `dynamic` is shown as deprecated.
+- Snippets for annotations, generic constraints, `soft`, `mutable` fields,
+  `export target function`, tagged execs, `"""` template execs, monitor
+  `overlap` and `do T {.f = v}` initializers.
+- Annotations show in the outline, go to their declaration, hover their
+  fields and complete after `@`.
+- Generic constraints are outline symbols with hover and signature help; a
+  call goes to the constraint it resolves to, including subtype overrides.
+- Hover explains `mutable`, `instance`, `numeric` and `soft` (with their LRM
+  sections), and a field's hover shows its qualifiers. Semantic colours for
+  mutable fields, template parameters and generic constraints.
+- Field names complete in action initializers (`{.f = v}`, `do T {.f}`), and
+  go to / hover the field.
+- Names inside template regions and exec tags get semantic colours,
+  go-to-definition and hover.
+- Deprecated constructs (brace-less `compile if`, `dynamic constraint`,
+  `.size`/`.sum` without parentheses) are warnings, struck through where the
+  editor supports it. Diagnostics link to their documentation page and cite
+  the PSS 3.1 LRM sections.
+
+### Fewer false errors
+- No more false "duplicate declaration" errors from:
+  - a file indexed twice under different URI spellings (`%3A`, drive-letter
+    case, `!'()*`) or through a symlink;
+  - copies of the standard library in the workspace (`std_pkg.pss` and the
+    like): the built-in library is used and the copy gets one information
+    message.
+- No more false "unknown type" errors from:
+  - closing or deleting an open file (a closed workspace file reverts to its
+    text on disk);
+  - a syntax error in another file: that file's last good text stays linked
+    while you edit it.
+- Results no longer depend on the order files were opened in.
+- The workspace scan skips `node_modules`, `build`, `out`, dot-directories,
+  ivpm `packages/` and symlink loops, and honours `include`/`exclude` in
+  `.pssconfig.json`.
+- Startup parses each file once (it used to re-parse the whole workspace
+  after every file).
+
+### Formatter
+- Format Document now only changes whitespace: it re-indents by brace depth,
+  removes trailing blanks and adds the final newline. It never changes code,
+  comments or strings (`"""` templates are kept byte for byte), skips
+  `// pssfmt off` ... `// pssfmt on` regions, and does nothing to a file
+  that does not parse. The previous formatter could drop constraints, execs,
+  comments and annotations.
+- Full pssfmt-style layout will follow once pssparser exposes its formatting
+  syntax tree.
+
 ### The language server as an npm package
 - The language server is published on its own as
   `@psstools/pss-language-server`, for any editor with an LSP client.
