@@ -1,3 +1,4 @@
+import { canonicalUri } from '../io/UriUtils.js';
 import {
   GlobalScope,
   RootSymbolScope,
@@ -54,6 +55,7 @@ export class WorkspaceIndex {
 
   /** Add a new file to the index. */
   public addFile(uri: string, content: string): void {
+    uri = canonicalUri(uri);
     const state = new FileState(uri);
     state.text = content;
     this.fileStates.set(uri, state);
@@ -62,6 +64,7 @@ export class WorkspaceIndex {
 
   /** Update an existing file in the index. */
   public updateFile(uri: string, content: string): void {
+    uri = canonicalUri(uri);
     let state = this.fileStates.get(uri);
     if (!state) {
       state = new FileState(uri);
@@ -84,12 +87,14 @@ export class WorkspaceIndex {
 
   /** Remove a file from the index. */
   public removeFile(uri: string): void {
+    uri = canonicalUri(uri);
     this.fileStates.delete(uri);
     this.invalidate();
   }
 
   /** Get the AST for a file. */
   public getAST(uri: string): GlobalScope | undefined {
+    uri = canonicalUri(uri);
     this.ensureParsed();
     return this.fileStates.get(uri)?.ast ?? undefined;
   }
@@ -100,11 +105,13 @@ export class WorkspaceIndex {
    * rather than being handed it separately, so text and AST cannot disagree.
    */
   public getText(uri: string): string | undefined {
+    uri = canonicalUri(uri);
     return this.fileStates.get(uri)?.text;
   }
 
   /** Get all diagnostics for a file (triggers a re-parse if needed). */
   public getDiagnostics(uri: string): Diagnostic[] {
+    uri = canonicalUri(uri);
     this.ensureParsed();
     return this.fileStates.get(uri)?.diagnostics ?? [];
   }
@@ -141,6 +148,7 @@ export class WorkspaceIndex {
     uri: string,
     pos: SourcePosition,
   ): { node: ScopeChild; scope: SymbolScope } | null {
+    uri = canonicalUri(uri);
     this.ensureParsed();
     const state = this.fileStates.get(uri);
     if (!state?.ast) return null;
@@ -191,6 +199,7 @@ export class WorkspaceIndex {
    * the time this is called; the caller is only choosing what to publish.
    */
   public getDependents(uri: string): string[] {
+    uri = canonicalUri(uri);
     return [...this.fileStates.keys()].filter(u => u !== uri);
   }
 
@@ -218,6 +227,7 @@ export class WorkspaceIndex {
 
   /** Get file ID from URI. */
   public getFileIdForUri(uri: string): number | undefined {
+    uri = canonicalUri(uri);
     return this.uriToFileId.get(uri);
   }
 

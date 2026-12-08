@@ -98,10 +98,9 @@ describe('one file, two URIs', () => {
   const cases: Array<[string, string, boolean]> = [
     ['a space', '/ws/my proj/pkg.pss', true],
     ['a percent sign', '/ws/100%/pkg.pss', true],
-    // Step 3 item 2: URIs are not canonicalised before they key the index.
-    ['parentheses', '/ws/proj (copy)/pkg.pss', false],
-    ["!'*", "/ws/a!b'c*/pkg.pss", false],
-    ['a Windows drive letter', 'C:/ws/pkg.pss', false],
+    ['parentheses', '/ws/proj (copy)/pkg.pss', true],
+    ["!'*", "/ws/a!b'c*/pkg.pss", true],
+    ['a Windows drive letter', 'C:/ws/pkg.pss', true],
   ];
 
   for (const [what, path, passes] of cases) {

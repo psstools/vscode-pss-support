@@ -7,11 +7,35 @@
  * drive paths -- and leaves anything else alone.
  */
 
-/** Convert a filesystem path to a file:// URI. */
+/**
+ * Convert a filesystem path to a file:// URI, spelled the way VS Code spells it
+ * (vscode-uri's `URI.file(p).toString()`): every character outside
+ * [A-Za-z0-9-._~] percent-encoded, and a drive letter lower-cased with its
+ * colon encoded. An editor and the workspace scan then name a file alike.
+ */
 export function pathToUri(path: string): string {
   let p = path.replace(/\\/g, '/');
-  if (!p.startsWith('/')) p = '/' + p;   // 'C:/x' -> '/C:/x'
-  return 'file://' + p.split('/').map(encodeURIComponent).join('/');
+  if (/^[a-zA-Z]:/.test(p)) p = p[0].toLowerCase() + p.slice(1);
+  if (!p.startsWith('/')) p = '/' + p;   // 'c:/x' -> '/c:/x'
+  return 'file://' + p.split('/').map(encodeSegment).join('/');
+}
+
+function encodeSegment(s: string): string {
+  return encodeURIComponent(s)
+    .replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+/**
+ * The one spelling of a URI that keys the index. A file:// URI is re-encoded
+ * as `pathToUri` would; anything else (untitled:, malformed) is left alone.
+ */
+export function canonicalUri(uri: string): string {
+  if (!uri.startsWith('file://')) return uri;
+  try {
+    return pathToUri(uriToPath(uri));
+  } catch {
+    return uri;   // a bad %-escape: no other spelling to match anyway
+  }
 }
 
 /** Convert a file:// URI back to a filesystem path. Non-file URIs pass through. */

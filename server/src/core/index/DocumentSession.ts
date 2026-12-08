@@ -1,5 +1,6 @@
 import { WorkspaceIndex } from './WorkspaceIndex.js';
 import { Diagnostic } from '../types/Diagnostic.js';
+import { canonicalUri } from '../io/UriUtils.js';
 
 export type TimerHandle = unknown;
 
@@ -207,7 +208,9 @@ export class DocumentSession {
     if (!this.onDiagnostics) return;
     try {
       const targets = new Set([...alsoPublish, ...this.index.getDependents(uri)]);
-      targets.delete(uri);   // already published on its own
+      // Already published on its own, under the editor's spelling.
+      targets.delete(uri);
+      targets.delete(canonicalUri(uri));
       for (const depUri of targets) {
         if (!this.index.getAST(depUri)) continue;
         this.onDiagnostics(depUri, this.index.getDiagnostics(depUri));

@@ -83,11 +83,14 @@ describe('workspace lifecycle through the server', () => {
     expect(lastErrors(server, topUri)).toEqual([]);
   });
 
-  it.fails('a file in "proj (copy)" opened under the editor\'s URI is not a duplicate', async () => {
-    // Step 3 item 2: VS Code encodes "(" and ")" where pathToUri does not, so
-    // the open buffer is indexed beside the scanned copy and data_s is defined twice.
+  it('a file in "proj (copy)" opened under the editor\'s URI is not a duplicate', async () => {
+    // VS Code encodes "(" and ")"; the scan must name the file the same way,
+    // or the open buffer is indexed beside the scanned copy and data_s is
+    // defined twice. Spelled out here rather than with pathToUri, which is
+    // what is under test.
     server = await start('proj (copy)');
-    const editorUri = pathToUri(join(dir, 'proj (copy)', 'pkg.pss'))
+    const editorUri = 'file://' + join(dir, 'proj (copy)', 'pkg.pss')
+      .split('/').map(encodeURIComponent).join('/')
       .replace(/\(/g, '%28').replace(/\)/g, '%29');
 
     await openDoc(server, editorUri, PKG_TEXT);
