@@ -279,7 +279,11 @@ export class WorkspaceIndex {
 
     const broken = new Set<string>();
     const shadows = new Map<string, string>();
-    for (const [uri, state] of this.fileStates) {
+    // Hand files to the parser in URI order, not in the order they were opened:
+    // which of two clashing declarations wins, and how `compile if`/`has`
+    // resolve, follows link order, and must not change with the editor's tabs.
+    const ordered = [...this.fileStates].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const [uri, state] of ordered) {
       const text = state.text ?? '';
       try {
         this.parser.parseSources([{ name: uri, content: text }]);

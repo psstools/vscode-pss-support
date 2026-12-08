@@ -285,3 +285,43 @@ describe('startup cost', () => {
     expect(parses).toBeLessThanOrEqual(N);
   });
 });
+
+describe('open order', () => {
+  // Link order decides which of two clashing declarations is "the" one and
+  // which is the duplicate, and how `compile if` sees constants from other
+  // files. It must follow the files, not the order the editor opened them.
+  const files: Record<string, string> = {
+    'file:///ws/a.pss': 'component dup_c { }\npackage cfg { const int MODE = 1; }\n',
+    'file:///ws/b.pss': 'component dup_c { int x; }\n',
+    'file:///ws/c.pss':
+      'import cfg::*;\ncomponent pss_top {\n  compile if (MODE == 1) { int on; } else { nowhere_s off; }\n}\n',
+    'file:///ws/d.pss': PKG + 'component user_c { p::data_s d; missing_s m; }\n',
+  };
+  const uris = Object.keys(files);
+
+  function permutations<T>(xs: T[]): T[][] {
+    if (xs.length <= 1) return [xs];
+    return xs.flatMap((x, i) =>
+      permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map(p => [x, ...p]));
+  }
+
+  function outcome(order: string[]) {
+    const index = makeIndex();
+    for (const uri of order) index.addFile(uri, files[uri]);
+    const dup = index.findType('dup_c');
+    return {
+      errors: errorsOf(index),
+      dup: dup ? JSON.stringify((dup as unknown as { name?: string }).name) + ':' + dup.children.length : null,
+      top: index.findType('pss_top') !== null,
+      data: index.findType('p::data_s') !== null,
+    };
+  }
+
+  it('every open order gives the same diagnostics and symbols', () => {
+    const expected = outcome([...uris].sort());
+    expect(expected.errors.length).toBeGreaterThan(0);
+    for (const order of permutations(uris)) {
+      expect(outcome(order), order.join(' ')).toEqual(expected);
+    }
+  });
+});
