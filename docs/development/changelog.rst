@@ -64,8 +64,17 @@ Formatter
   ``// pssfmt off`` ... ``// pssfmt on`` regions, and does nothing to a file
   that does not parse. The previous formatter could drop constraints, execs,
   comments and annotations.
-- Full pssfmt-style layout will follow once pssparser exposes its formatting
-  syntax tree.
+- pssfmt's layout rules (declarations, expressions, constraints, activities,
+  functions, exec blocks, templates) are ported to the language server and
+  pass pssfmt's golden cases. Format Document uses them when pssparser
+  provides its formatting syntax tree (not in a released pssparser yet);
+  until then it stays whitespace-only.
+- Format Document reads the ``.pssfmt`` file (or ``pyproject.toml``
+  ``[tool.pssfmt]`` table) nearest the document, as pssfmt does, stopping at
+  the repository or workspace root. When one is found it wins over
+  ``format.indentSize`` / ``format.insertFinalNewline`` in ``.pssconfig.json``;
+  ``use_tabs`` indents with tabs. A broken ``.pssfmt`` formats nothing and
+  shows the error.
 
 The language server as an npm package
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

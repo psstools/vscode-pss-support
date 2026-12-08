@@ -84,11 +84,11 @@ Honoured fields
    * - ``format.indentSize``
      - number
      - 4
-     - Spaces per indentation level.
+     - Spaces per indentation level. A ``.pssfmt`` file, when found, wins.
    * - ``format.insertFinalNewline``
      - boolean
      - true
-     - Insert a newline at end of file when formatting.
+     - Insert a newline at end of file when formatting. A ``.pssfmt`` file, when found, wins.
    * - ``lint.rules.no-empty-constraint``
      - boolean
      - true

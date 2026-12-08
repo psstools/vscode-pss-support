@@ -5,18 +5,17 @@ import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
 import type { CstApi } from '../format/Cst.js';
 import { formatSafely, type SafeResult } from '../format/Verify.js';
 import { formatSource } from '../format/rules/index.js';
-import { DEFAULT_STYLE } from '../format/Style.js';
+import { DEFAULT_STYLE, Style } from '../format/Style.js';
+import { resolveStyle, type ResolvedStyle } from '../format/StyleFiles.js';
 import { formatterCstApi } from '../parser/ParserHost.js';
+import type { IFileSystem } from '../io/IFileSystem.js';
+import { uriToPath } from '../io/UriUtils.js';
 
-export interface FormatOptions {
-  indentSize: number;
-  insertFinalNewline: boolean;
+/** Where `formatFile` looks for `.pssfmt` files: the filesystem and the workspace roots (paths). */
+export interface StyleFileSource {
+  fs: IFileSystem;
+  roots?: readonly string[];
 }
-
-const DEFAULT_OPTIONS: FormatOptions = {
-  indentSize: 4,
-  insertFinalNewline: true,
-};
 
 /**
  * Whitespace-only formatter.
@@ -42,7 +41,8 @@ const DEFAULT_OPTIONS: FormatOptions = {
  * first the whitespace pass above, then `formatSource` on its result. The
  * rules copy the bodies they have no rules for yet (constraints, activities,
  * execs) unchanged, so without the first pass those bodies would keep a bad
- * indent. Default pssfmt style for now (`.pssfmt` files are not read yet).
+ * indent. Both passes use one `Style` (`style`, by default the editor's
+ * settings over pssfmt's defaults: `settingsStyle`), so their indents agree.
  * If the fail-safe rejects the rules' output, the whitespace edits alone are
  * returned. A parser without the API gets the whitespace path only.
  */
@@ -50,26 +50,49 @@ export function formatDocument(
   source: string,
   config?: IConfiguration,
   cstApi: CstApi | undefined = formatterCstApi,
+  style: Style = settingsStyle(config),
 ): TextEdit[] {
   if (cstApi !== undefined) {
-    const safe = formatWithRules(cstApi, source, config);
+    const safe = formatWithRules(cstApi, source, style);
     if (safe.ok) return minimalEdit(source, safe.text);
   }
-  return whitespaceEdits(source, config);
+  return whitespaceEdits(source, style);
+}
+
+/**
+ * The editor's format settings over pssfmt's defaults: `pss.format.indentSize`
+ * is `indent_width`, `pss.format.insertFinalNewline` is `insert_final_newline`.
+ */
+export function settingsStyle(config?: IConfiguration): Style {
+  if (!config) return DEFAULT_STYLE;
+  return DEFAULT_STYLE.evolve({
+    indentWidth: config.get('pss.format.indentSize', DEFAULT_STYLE.indentWidth),
+    insertFinalNewline: config.get('pss.format.insertFinalNewline', DEFAULT_STYLE.insertFinalNewline),
+  });
+}
+
+/**
+ * The style Format uses for `uri`: the `.pssfmt` (or `pyproject.toml`
+ * `[tool.pssfmt]`) governing it when there is one, else `settingsStyle`.
+ * Throws `ConfigError` for a broken configuration file.
+ */
+export function styleFor(uri: string, config?: IConfiguration, files?: StyleFileSource): ResolvedStyle {
+  const fallback = settingsStyle(config);
+  if (!files) return { style: fallback };
+  return resolveStyle(files.fs, uriToPath(uri), fallback, files.roots ?? []);
 }
 
 /** The CST path of `formatDocument`: whitespace pass, then the pssfmt rules, behind the fail-safe. */
-export function formatWithRules(cstApi: CstApi, source: string, config?: IConfiguration): SafeResult {
-  const style = DEFAULT_STYLE;
-  return formatSafely(cstApi, source, (s) => formatSource(cstApi, reindent(s, config), { style }), {
+export function formatWithRules(cstApi: CstApi, source: string, style: Style = DEFAULT_STYLE): SafeResult {
+  return formatSafely(cstApi, source, (s) => formatSource(cstApi, reindent(s, style), { style }), {
     allowDroppedSemicolons: style.dropsOptionalSemicolons(),
     allowAddedSemicolons: style.addsOptionalSemicolons(),
   });
 }
 
 /** `source` after the whitespace-only pass of `formatDocument`. */
-function reindent(source: string, config?: IConfiguration): string {
-  const edits = whitespaceEdits(source, config);
+function reindent(source: string, style: Style): string {
+  const edits = whitespaceEdits(source, style);
   if (edits.length === 0) return source;
   const lines = source.split('\n');
   let tail = '';
@@ -82,8 +105,8 @@ function reindent(source: string, config?: IConfiguration): string {
 }
 
 /** The whitespace-only edits: re-indent by brace depth, trim, final newline. */
-function whitespaceEdits(source: string, config?: IConfiguration): TextEdit[] {
-  const opts = resolveOptions(config);
+function whitespaceEdits(source: string, style: Style): TextEdit[] {
+  const unit = style.useTabs ? '\t' : ' '.repeat(style.indentWidth);
   const lines = scanLines(source);
   if (lines === undefined) return [];
 
@@ -97,7 +120,7 @@ function whitespaceEdits(source: string, config?: IConfiguration): TextEdit[] {
     if (info.reindent) {
       const content = body.trimStart();
       const depth = Math.max(0, info.depth - (content.startsWith('}') ? 1 : 0));
-      next = content === '' ? '' : ' '.repeat(depth * opts.indentSize) + content;
+      next = content === '' ? '' : unit.repeat(depth) + content;
     }
     if (info.trimEnd) next = next.trimEnd();
     if (next !== body) {
@@ -108,7 +131,7 @@ function whitespaceEdits(source: string, config?: IConfiguration): TextEdit[] {
     }
   }
 
-  if (opts.insertFinalNewline && source.length > 0 && !source.endsWith('\n')) {
+  if (style.insertFinalNewline && source.length > 0 && !source.endsWith('\n')) {
     const last = raw.length - 1;
     edits.push({
       range: { start: { line: last, character: raw[last].length }, end: { line: last, character: raw[last].length } },
@@ -132,17 +155,20 @@ export function formatRange(
 /**
  * Format a file held by the index. Returns no edits for an unknown file or
  * one with a syntax error: brace depth is not trustworthy there, and the user
- * is mid-edit.
+ * is mid-edit. With `files`, a `.pssfmt` governing the file sets the style
+ * (`styleFor`); a broken one throws `ConfigError` rather than format with
+ * a style the user did not write.
  */
 export function formatFile(
   uri: string,
   index: WorkspaceIndex,
   config?: IConfiguration,
   cstApi: CstApi | undefined = formatterCstApi,
+  files?: StyleFileSource,
 ): TextEdit[] {
   const text = index.getText(uri);
   if (text === undefined || !index.parses(uri)) return [];
-  return formatDocument(text, config, cstApi);
+  return formatDocument(text, config, cstApi, styleFor(uri, config, files).style);
 }
 
 /** One edit replacing the span where `before` and `after` differ; none when they are equal. */
@@ -172,14 +198,6 @@ function positionAt(text: string, offset: number): { line: number; character: nu
     lineStart = i + 1;
   }
   return { line, character: offset - lineStart };
-}
-
-function resolveOptions(config?: IConfiguration): FormatOptions {
-  if (!config) return DEFAULT_OPTIONS;
-  return {
-    indentSize: config.get('pss.format.indentSize', DEFAULT_OPTIONS.indentSize),
-    insertFinalNewline: config.get('pss.format.insertFinalNewline', DEFAULT_OPTIONS.insertFinalNewline),
-  };
 }
 
 interface LineInfo {

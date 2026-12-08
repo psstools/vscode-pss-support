@@ -337,8 +337,9 @@ export class TestProject {
     return rename(this.uri(name), this.position(name, label), newName, this.index);
   }
 
+  /** Format as the server does: `.pssfmt` files are looked up in `fs`, stopping at the workspace root. */
   format(name: string, cstApi?: CstApi): TextEdit[] {
-    return formatFile(this.uri(name), this.index, this.config, cstApi);
+    return formatFile(this.uri(name), this.index, this.config, cstApi, { fs: this.fs, roots: [ROOT] });
   }
 
   /** The formatted text of a file, with the edits already applied. */

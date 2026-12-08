@@ -285,14 +285,16 @@ export function startLanguageServer(
     return handleInlayHints(params, index);
   });
 
-  // Phase 5
+  // Phase 5. `.pssfmt` lookup stops at a workspace root (and at a VCS root).
+  const styleFiles = () => ({ fs: nodeFileSystem, roots: rootUris.map(uriToPath) });
+  const showConfigError = (message: string) => void connection.window.showErrorMessage(message);
   connection.onDocumentFormatting((params) => {
     ensureParsed(params.textDocument.uri);
-    return handleFormatting(params, index, config);
+    return handleFormatting(params, index, config, styleFiles(), showConfigError);
   });
   connection.onDocumentRangeFormatting((params) => {
     ensureParsed(params.textDocument.uri);
-    return handleRangeFormatting(params, index, config);
+    return handleRangeFormatting(params, index, config, styleFiles(), showConfigError);
   });
   connection.onCodeLens((params: CodeLensParams) => {
     // Not advertised in this case, but a client may ask anyway.
