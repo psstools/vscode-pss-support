@@ -95,7 +95,7 @@
     "file": "example2/dma_regs_pkg.pss",
     "line": 25,
     "message": "constant 'DMA_NUM_CH' is used in the initializer of 'DMA_REG_SPAN' before its declaration in a file given later; declare it first (18.2)",
-    "reason": "Step 3: depends on file order (alphabetical); the CLI with the same order agrees; decide workspace link order"
+    "reason": "link order: the server links files in URI order (Step 3 item 6), so dma_regs_pkg.pss comes before the file declaring DMA_NUM_CH; the CLI with the same order agrees"
   },
   {
     "scope": "bucket",
