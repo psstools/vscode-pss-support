@@ -11,14 +11,14 @@ diagnostics (e.g. "duplicate declaration") and build tests that keep them dead.
 |---|---|---|
 | 0. Integrate `wasm-parser` work | done | 8 commits rebased with sign-off (3b37ad7..38cd3fb) + ivpm pssfmt removal (c36160c). Build green; lsp 168, client 23, contrib 24, grammar pass. Core 426/428: the 2 `differential.test.ts` failures (`undefined-type`, `missing-semicolon`) are version drift — the reference CLI in `packages/python` is pssparser 3.7.2 (prior checkout: 3.1.1), the in-process WASM is still 3.1.3, and 3.7.2 reports better positions (e.g. 2:10 "expected ';' after 'a'" vs 3:1). Expected to clear with Step 1's bump. |
 | 1. ivpm: prebuilt WASM default, source opt-in | done | pssparser ^3.7.2 (2037345): markers now carry catalogue ids (unknown symbol = `PSS002`, was `undefined-type`; `UNKNOWN_SYMBOL` in MarkerDiagnostics.ts); annotation param names and `ConstraintBlock.name` are `ExprId`. Goldens: linker columns now correct, unresolved import reported once, unclosed `{` reported at the `{`, constraint blocks fold, +47 stdlib completions. New 3.1 check: element annotation with nothing after it is an error (7.13). PyPI pssparser added to default-dev so the differential suite runs (fb8f2fa). Clean worktrees: prebuilt bootstrap ~5 s (warm ivpm cache), all green incl. differential; source bootstrap 510 s, no missing host prereq, all green, differential skips (no Python CLI in source-dev). Drift test `test/ivpm-dep-sets.test.ts` (f28e289). contributing.rst documents both modes. |
-| 2. Test infrastructure for false positives | todo | |
+| 2. Test infrastructure for false positives | in progress | 2a: `clean-corpus.test.ts` over 7 vendored pss-corpus buckets (c8d5f37), 191 known errors with reasons; all but 2 match the pssparser CLI. Server-only (Step 3): `\busa+index` escaped identifier reported unknown; a duplicate reported with an empty name (stdlib copy). 2b: `no-spurious-duplicates.test.ts`, 17 cases; failures are all upstream (U5, U6) or the stdlib-copy policy (item 10). 2c, 2d todo. |
 | 3. Fix spurious diagnostics | todo | |
 | 4. TextMate grammar / snippets / lang-config for 3.1 | todo | |
 | 5. Language-server 3.1 features | todo | |
 | 6. Formatter: safety first, then CST-based | todo | |
 | 7. Docs, changelog, LRM links | todo | |
 
-Next action: Step 1.
+Next action: Step 2c.
 
 ## Ground rules
 
@@ -357,5 +357,17 @@ covers it.
 - U3. FmtCst/FmtTokenStream are not exposed in `wasm/bindings.cpp`. Needed for Step 6b.
 - U4. (to check) Null dereference in `TaskBuildSymbolTree::visitPackageScope` when a package name
   matches a type name (around 373-375).
-- U5. (to check) The same label in sibling `if`/`select` branches is reported as a duplicate.
-- U6. (to check) `compile has` and import-alias resolution depend on unit order.
+- U5. The same label in sibling `if`/`select` branches is reported as a duplicate (CLI agrees;
+  `if (sel) { L: do A; } else { L: do A; }`). LRM check still open: are branches label scopes?
+  Test: `no-spurious-duplicates.test.ts` case 8 (`it.fails`).
+- U6. `compile has` depends on unit order and scope. Inside `package p`, unqualified
+  `compile if (!compile has(T)) { struct T {} }` declares T twice in either order;
+  `has(p::T)` works only when the definition's file comes first. CLI agrees.
+  Test: `no-spurious-duplicates.test.ts` cases 9a, 9b, 9d (`it.fails`).
+- U7. Ruling R22: unqualified enum items outside an enum context are errors in 3.7.2 (18 in
+  corpus `example2`, e.g. `csr.src_mode = DMA_ADDR_INCR;`). Corpus or pssparser to settle.
+  Test: `clean-corpus.test.ts` (known failures).
+- U8. Corpus `lexical/operators.pss` does not parse (`a = -b;`, `iff`, `dist ... :=` in
+  constraints). Corpus or pssparser to settle. Test: `clean-corpus.test.ts`.
+- U9. LRM 20.2.2 check fires on the corpus stdlib's `add_executor(executor_base_c exe)` (no
+  `ref`). Test: `clean-corpus.test.ts`.
