@@ -23,11 +23,11 @@
  * Both are sound only because the vocabularies are closed.
  */
 
-import type { Token } from '../Cst.js';
-import type { CstNode } from '../Cst.js';
-import { text, type Layout } from '../layout/index.js';
+import type { CstNode, Token } from '../Cst.js';
+import type { Layout } from '../layout/index.js';
 import { Site } from '../Style.js';
-import { codeSpan, reindentedLayout, spanText, spanTokens } from './emit.js';
+import { reproduce } from './decls.js';
+import { codeSpan } from './emit.js';
 import {
   ATOMS,
   EXPRESSION_COLON,
@@ -219,28 +219,6 @@ function breakAfterAssign(ctx: TokenContext, span: readonly [number, number]): n
     }
   }
   return null;
-}
-
-/**
- * `node` as written, **without** the trivia its parent already emitted
- * (pssfmt `decls._reproduce`). Not `BuildContext.verbatim`: inside a body the
- * enclosing rule has already written the leading trivia as an indent and a
- * blank-line count, and writing it again doubles it.
- *
- * TODO(6d3c): pssfmt keeps this in `decls`, which owns the body layout; move
- * it there when `decls` is ported and import it here.
- */
-export function reproduce(ctx: TokenContext, node: CstNode): Layout {
-  const span = codeSpan(ctx.trivia, node);
-  if (span === null) {
-    return text('');
-  }
-  const [first, last] = span;
-  const ends = { leading: false, trailing: false };
-  const body = spanText(ctx.trivia, first, last, ends);
-  const tokens = spanTokens(ctx.trivia, first, last, ends);
-  const origin = (ctx.trivia.of(ctx.trivia.codeIndices[first]).token as Token).col;
-  return reindentedLayout(tokens, body, origin);
 }
 
 /**
