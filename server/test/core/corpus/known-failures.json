@@ -256,7 +256,7 @@
     "file": "lexical/escaped_identifiers.pss",
     "line": 20,
     "message": "unknown identifier 'busa+index'",
-    "reason": "Step 3: server-only; the pssparser CLI accepts this escaped identifier"
+    "reason": "upstream U10: escaped identifier containing '+' does not resolve"
   },
   {
     "scope": "bucket",
@@ -718,7 +718,7 @@
     "file": "stdlib/addr_reg_pkg.pss",
     "line": 17,
     "message": "duplicate declaration of ''",
-    "reason": "Step 3: server-side; a duplicate reported with an empty name (stdlib copy vs built-in)"
+    "reason": "upstream U11: duplicate reported with an empty name (stdlib copy vs built-in)"
   },
   {
     "scope": "bucket",
@@ -984,7 +984,7 @@
     "file": "lexical/escaped_identifiers.pss",
     "line": 20,
     "message": "unknown identifier 'busa+index'",
-    "reason": "Step 3: server-only; the pssparser CLI accepts this escaped identifier"
+    "reason": "upstream U10: escaped identifier containing '+' does not resolve"
   },
   {
     "scope": "file",
@@ -1075,7 +1075,7 @@
     "file": "stdlib/addr_reg_pkg.pss",
     "line": 17,
     "message": "duplicate declaration of ''",
-    "reason": "Step 3: server-side; a duplicate reported with an empty name (stdlib copy vs built-in)"
+    "reason": "upstream U11: duplicate reported with an empty name (stdlib copy vs built-in)"
   },
   {
     "scope": "file",

@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath } from 'url';
 import { pathToUri } from '../../src/core/io/UriUtils.js';
 import { DiagnosticSeverity } from '../../src/core/types/Diagnostic.js';
+import { newParser } from '../../src/core/parser/ParserHost.js';
+import { markerToDiagnostic } from '../../src/core/parser/MarkerDiagnostics.js';
 import { makeIndex } from '../helpers/Indexes.js';
 
 /**
@@ -16,9 +18,14 @@ import { makeIndex } from '../helpers/Indexes.js';
  * checker from the pssparser Python package; this side is computed in-process through `WorkspaceIndex`, the same pipeline the
  * language server runs, and rendered as the positions that CLI would print.
  *
- * Skips when the pssparser command is not installed; a developer machine
- * without it should not fail the suite. `ivpm update` installs it into
- * `packages/python`.
+ * Two references. The default one is the same WASM parser the server embeds,
+ * run headless -- parse, link, read markers, no server code -- over the
+ * vendored corpus; it needs nothing installed, so it always runs. The second
+ * is the CLI, which skips on a developer machine without it (`ivpm update`
+ * installs it into `packages/python`) but fails when PSS_REQUIRE_REFERENCE_CLI=1,
+ * where a skip would hide that the comparison never ran. That is not keyed on
+ * `CI`: the GitHub test-core job installs only npm packages, and the headless
+ * comparison is what runs there.
  */
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
@@ -90,6 +97,14 @@ const CORPUS: Record<string, string> = {
   'unclosed-brace.pss': 'component top {\n    int a;\n',
 };
 
+const REQUIRE_CLI = process.env.PSS_REQUIRE_REFERENCE_CLI === '1';
+
+describe('differential vs pssparser CLI', () => {
+  it.runIf(REQUIRE_CLI)('has the reference CLI when it is required', () => {
+    expect(referenceCli, `pssparser not found; searched ${CANDIDATES.join(', ')}`).toBeDefined();
+  });
+});
+
 describe.skipIf(!referenceCli)(
   'differential vs pssparser',
   () => {
@@ -113,6 +128,84 @@ describe.skipIf(!referenceCli)(
   },
 );
 
+const CORPUS_DIR = join(ROOT, 'server/test/fixtures/corpus');
+
+/** Vendored corpus buckets (see corpus/clean-corpus.test.ts), as absolute paths. */
+function corpusBuckets(): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const bucket of readdirSync(CORPUS_DIR).sort()) {
+    const dir = join(CORPUS_DIR, bucket);
+    if (!statSync(dir).isDirectory()) continue;
+    out.set(bucket, readdirSync(dir).filter(f => f.endsWith('.pss')).sort().map(f => join(dir, f)));
+  }
+  return out;
+}
+
+const markerKey = (file: string, m: Marker) =>
+  `${file.slice(CORPUS_DIR.length + 1)}:${m.line}:${m.column}: ${m.severity}`;
+
+/** The parser's own markers for a workspace: no server code involved. */
+function headlessMarkers(files: string[]): string[] {
+  const parser = newParser();
+  try {
+    for (const file of files) {
+      try {
+        parser.parseSources([{ name: pathToUri(file), content: readFileSync(file, 'utf8') }]);
+      } catch { /* reported through markers */ }
+    }
+    try { parser.link(); } catch { /* reported through markers */ }
+    const byUri = new Map(files.map(f => [pathToUri(f), f]));
+    const out: string[] = [];
+    for (const marker of parser.markers) {
+      const file = marker.file === undefined ? undefined : byUri.get(marker.file);
+      if (file === undefined) continue;
+      const d = markerToDiagnostic(marker);
+      out.push(markerKey(file, {
+        line: d.range.start.line + 1, column: d.range.start.character + 1, severity: SEVERITY[d.severity],
+      }));
+    }
+    return out.sort();
+  } finally {
+    parser.dispose();
+  }
+}
+
+/** The server's diagnostics for the same workspace, through WorkspaceIndex. */
+function indexMarkers(files: string[]): string[] {
+  const index = makeIndex();
+  for (const file of files) index.addFile(pathToUri(file), readFileSync(file, 'utf8'));
+  const out: string[] = [];
+  for (const file of files) {
+    for (const d of index.getDiagnostics(pathToUri(file))) {
+      out.push(markerKey(file, {
+        line: d.range.start.line + 1, column: d.range.start.character + 1, severity: SEVERITY[d.severity],
+      }));
+    }
+  }
+  return out.sort();
+}
+
+/**
+ * Where the server and the bare parser disagree today, by bucket. Each entry is
+ * a diagnostic one side has and the other lacks; `+` the server only.
+ */
+const KNOWN_DIFFERENCES: Record<string, string[]> = {
+};
+
+describe('differential vs headless WASM parser on the corpus', () => {
+  for (const [bucket, files] of corpusBuckets()) {
+    it(`agrees on ${bucket}`, () => {
+      const ours = indexMarkers(files);
+      const theirs = headlessMarkers(files);
+      const diff = [
+        ...ours.filter(k => !theirs.includes(k)).map(k => `+ ${k}`),
+        ...theirs.filter(k => !ours.includes(k)).map(k => `- ${k}`),
+      ];
+      expect(diff).toEqual(KNOWN_DIFFERENCES[bucket] ?? []);
+    });
+  }
+});
+
 describe('differential harness', () => {
   it('reports whether the reference CLI is available', () => {
     // Not an assertion about the tools -- this records in the test output
@@ -124,6 +217,23 @@ describe('differential harness', () => {
       );
     }
     expect(true).toBe(true);
+  });
+
+  it('the headless reference reports errors, so agreement is not vacuous', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pss-diff-'));
+    const file = join(dir, 'bad.pss');
+    writeFileSync(file, CORPUS['undefined-type.pss']);
+    const theirs = (() => {
+      const parser = newParser();
+      try {
+        parser.parseSources([{ name: pathToUri(file), content: CORPUS['undefined-type.pss'] }]);
+        try { parser.link(); } catch { /* reported through markers */ }
+        return [...parser.markers];
+      } finally {
+        parser.dispose();
+      }
+    })();
+    expect(theirs.length).toBeGreaterThan(0);
   });
 
   it('parses GCC-style diagnostic lines', () => {
