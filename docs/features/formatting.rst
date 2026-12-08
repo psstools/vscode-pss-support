@@ -5,18 +5,30 @@ Document Formatting
 -------------------
 
 Press ``Shift+Alt+F`` (or right-click → **Format Document**) to reformat the
-current file. The formatter is AST-driven: it re-indents declarations,
-normalises whitespace around operators, and can optionally insert a trailing
-newline.
+current file. The formatter only changes whitespace:
 
-Formatting options are configured in VS Code settings or in
-``.pssconfig.json``. See :doc:`/reference/configuration` for details.
+- it re-indents each line by its brace depth;
+- it removes trailing blanks;
+- it adds a final newline (``format.insertFinalNewline``).
+
+It never changes code, comments or strings: ``"""`` template strings are kept
+byte for byte, continuation lines inside ``( )`` and ``[ ]`` keep their
+alignment, and regions between ``// pssfmt off`` and ``// pssfmt on`` are left
+alone. A file that does not parse, or whose braces do not balance, is not
+changed at all.
+
+Layout in the style of the ``pssfmt`` formatter (line breaking, spacing
+around operators, aligned declarations) is planned once the parser exposes
+the syntax tree it needs.
+
+The indent width is ``format.indentSize`` in ``.pssconfig.json``. See
+:doc:`/reference/configuration` for details.
 
 Range Formatting
 ----------------
 
-Select a region of code and use **Format Selection** to format only that
-range. The formatter respects the indentation context of the selection.
+**Format Selection** is accepted, but formats the whole file: the edits are
+whitespace-only, so this is always safe.
 
 Folding
 -------

@@ -7,8 +7,8 @@ a matter of preference:
 * **VS Code settings** (``File → Preferences → Settings``) — two keys, both
   about the editor integration itself.
 * **A** ``.pssconfig.json`` **file** in the workspace root — everything about
-  how PSS sources are formatted and linted. These are *not* VS Code settings
-  and do not appear in the Settings UI.
+  which PSS sources are indexed and how they are formatted and linted. These
+  are *not* VS Code settings and do not appear in the Settings UI.
 
 VS Code Settings
 ----------------
@@ -41,7 +41,8 @@ Project Configuration File
 --------------------------
 
 Create ``.pssconfig.json`` in your workspace root. It is read once, when the
-server initializes against the first workspace root.
+server initializes against the first workspace root; ``include`` and
+``exclude`` are read from each workspace folder's own file.
 
 .. code-block:: json
 
@@ -72,6 +73,14 @@ Honoured fields
      - Type
      - Default
      - Description
+   * - ``include``
+     - string[]
+     - (all)
+     - If set, only ``.pss`` files matching one of these patterns are indexed.
+   * - ``exclude``
+     - string[]
+     - (none)
+     - Files and folders not to index, in addition to the built-in list below.
    * - ``format.indentSize``
      - number
      - 4
@@ -101,6 +110,28 @@ Honoured fields
      - true
      - Warn on branches that can never be taken.
 
+Which files are indexed
+^^^^^^^^^^^^^^^^^^^^^^^
+
+Every ``.pss`` file under each workspace folder is indexed, except:
+
+* dot-directories, ``node_modules``, ``build`` and ``out``;
+* ``packages/`` next to an ``ivpm.yaml`` (installed dependencies);
+* anything matched by ``exclude``, or not matched by ``include``, in that
+  folder's ``.pssconfig.json``.
+
+Patterns are written like ``.gitignore`` lines, relative to the workspace
+folder: a pattern without ``/`` (``gen``) matches a name at any depth, a
+pattern with ``/`` (``src/gen``) is anchored at the folder, ``*`` and ``?``
+match within one name and ``**`` any number of folders. A pattern that
+matches a folder matches everything in it. Symbolic links are followed once:
+a file reached twice is indexed once.
+
+A workspace file named like a standard-library file (``std_pkg.pss``,
+``addr_reg_pkg.pss``, ...) that declares only that file's packages is not
+indexed: the parser's built-in library is used, and the file gets one
+information message saying so.
+
 Accepted but not yet honoured
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -114,13 +145,8 @@ them is not mistaken for a file that is working:
 
    * - Field
      - Intended meaning
-   * - ``include``
-     - Glob patterns for files to index. Indexing currently discovers all
-       ``.pss`` files under the workspace root.
-   * - ``exclude``
-     - Glob patterns to exclude from indexing.
    * - ``standardVersion``
-     - PSS standard version. The parser accepts the 3.1 grammar unconditionally.
+     - PSS standard version. The parser (pssparser 3.7.2) always reads PSS 3.1.
    * - ``defines``
      - Compile-time defines for ``compile if`` expressions.
    * - ``lint.enabled``
