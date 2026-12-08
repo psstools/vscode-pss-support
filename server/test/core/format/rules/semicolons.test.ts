@@ -1,7 +1,7 @@
-// Ported from tests/test_semicolons.py. The three config-key tests (`style_from_table`) are
-// `it.skip`: `.pssfmt` loading is not ported yet and arrives with the Format command (6d3d).
+// Ported from tests/test_semicolons.py. The config-key tests use a plain table, not a `.pssfmt` file.
 import { describe, it, expect } from 'vitest';
 
+import { ConfigError, styleFromTable } from '../../../../src/core/format/Config.js';
 import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { Construct, DEFAULT_STYLE, SemicolonMode, Style } from '../../../../src/core/format/Style.js';
 import { checkTokenEquivalence, formatSafely, verify } from '../../../../src/core/format/Verify.js';
@@ -21,8 +21,6 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
 const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
-
-const CONFIG = 'needs .pssfmt config loading (6d3d)';
 
 const PRESERVE = new Style({ optionalSemicolon: SemicolonMode.PRESERVE });
 const REQUIRE = new Style({ optionalSemicolon: SemicolonMode.REQUIRE });
@@ -163,10 +161,23 @@ suite(title('semicolons: it is a style question'), () => {
     expect(out).toContain('struct s {}\n');
   });
 
-  for (const value of ['omit', 'preserve', 'require']) {
-    it.skip(`the config key sets it [${value}] (${CONFIG})`, () => {});
-  }
-  it.skip(`a misspelling is refused with a suggestion (${CONFIG})`, () => {});
+});
+
+// Pure configuration: no parser needed.
+describe('semicolons: the config key', () => {
+  it.each([
+    ['omit', SemicolonMode.OMIT],
+    ['preserve', SemicolonMode.PRESERVE],
+    ['require', SemicolonMode.REQUIRE],
+  ])('sets it [%s]', (value, mode) => {
+    expect(styleFromTable({ optional_semicolon: value }, '.pssfmt').optionalSemicolon).toBe(mode);
+  });
+
+  it('a misspelling is refused with a suggestion', () => {
+    const refuse = () => styleFromTable({ optional_semicolon: 'presrve' }, '.pssfmt');
+    expect(refuse).toThrow(ConfigError);
+    expect(refuse).toThrow('did you mean `preserve`?');
+  });
 });
 
 // ---------------------------------------------------------------------------

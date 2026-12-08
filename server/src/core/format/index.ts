@@ -1,8 +1,9 @@
 /**
  * The PSS formatter, ported from pssfmt. Work in progress: the layout engine,
  * the token/CST view, comment attachment, the escape hatches, the null
- * formatter, the emit boundary, the verifier/fail-safe and the style policy so
- * far. The rule layer lives under `rules/` and is not re-exported yet.
+ * formatter, the emit boundary, the verifier/fail-safe, the style policy and
+ * option tables (`styleFromTable`) so far. The rule layer lives under `rules/`
+ * and is not re-exported yet.
  */
 
 export * from './layout/index.js';
@@ -50,6 +51,8 @@ export {
   TIGHT,
 } from './Style.js';
 export type { Overrides, StyleInit } from './Style.js';
+export { ConfigError, OPTIONS, SUPPORTED_VERSION, closeMatch, styleFromTable } from './Config.js';
+export type { Option } from './Config.js';
 export {
   SafeResult,
   Violation,
