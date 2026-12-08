@@ -40,6 +40,27 @@ package:
   # because a dep added to only one set produces a difference that shows up as
   # "works in prebuilt, broken in source" rather than as a missing package.
   # ---------------------------------------------------------------------- #
+
+  # ---------------------------------------------------------------------- #
+  # pssfmt IS NOT HERE, AND ITS ABSENCE IS DELIBERATE. It was declared in both
+  # sets and consumed by nothing: no import, no spawn, no CI step, and
+  # `.vscodeignore` excludes packages/** from the VSIX, so it never reached a
+  # user either. The one reason on record was that it offered a transitive
+  # path to Sphinx for the docs build -- which it did not, because docs/conf.py
+  # sets `extensions = []` and never loads sphinx-pss, and both sets already
+  # name `sphinx` outright. What it did do was pull its whole development tree
+  # (pssparser from git, pss-corpus, pytest, furo, myst-parser, pygments-pss,
+  # sphinx-pss) into every bootstrap, CI docs job and new-contributor checkout.
+  #
+  # DO NOT RE-ADD IT AS A DEPENDENCY WHEN FORMATTING WORK RESUMES. The intended
+  # path is that this repo's formatter is *derived from* pssfmt -- its rules and
+  # layout engine ported to TypeScript over a CST and token stream exposed
+  # through @psstools/pssparser's WASM bindings. That makes pssfmt an upstream
+  # source to port from, not a package this repo resolves at build time. Until
+  # those bindings exist (the C++ side is already there -- pssparser's
+  # src/FmtCst.cpp and src/FmtTokenStream.cpp are simply unbound in
+  # wasm/bindings.cpp), there is nothing for an entry here to point at.
+  # ---------------------------------------------------------------------- #
   dep-sets:
 
   # ====================================================================== #
@@ -50,24 +71,11 @@ package:
   # unnecessary here, it is the entire cost being avoided -- an ivpm fetch, a
   # JDK, the pinned Emscripten toolchain and a C++ compile, about five minutes.
   # ====================================================================== #
+  # THIS SET NOW RESOLVES ENTIRELY FROM PyPI -- no git URL, nothing cloned,
+  # nothing compiled. That is what makes the claim above literally true rather
+  # than merely intended; it was not true while pssfmt was declared here.
   - name: default-dev
     deps:
-    # ALWAYS SPELL DEPENDENCIES AS github.com URLs. This manifest is public --
-    # it ships in the repo, which is mirrored to GitHub and published to
-    # git.dvkit.org -- so it has to name a URL that an outside collaborator can
-    # actually clone. On a developer machine IVPM's site config remaps this to
-    # the local Forgejo mirror before auth is applied, so naming GitHub costs
-    # nothing here and is the only form that works everywhere.
-    #
-    # LOWERCASE `psstools`, DELIBERATELY. GitHub's canonical spelling of the org
-    # is `PSSTools` and it will happily serve either, but the site-config remap
-    # is a literal prefix match: `github.com/psstools/` is mapped and
-    # `github.com/PSSTools/` is not. The mixed-case form silently bypasses the
-    # mirror and clones from GitHub instead -- which works, and is therefore the
-    # kind of thing nobody notices until the mirror and GitHub disagree.
-    - name: pssfmt
-      url: https://github.com/psstools/pssfmt.git
-
     # docs/conf.py hardcodes `html_theme = 'sphinx_rtd_theme'`, and the CI docs
     # job builds with `-W`, so a missing theme is a hard failure. Declared
     # explicitly so the docs build depends on something stated rather than
@@ -75,14 +83,15 @@ package:
     - name: sphinx-rtd-theme
       src: pypi
 
-    # SPHINX ITSELF, EXPLICITLY, and only newly so. It used to arrive down a
-    # four-link transitive chain -- root -> pssparser -> pyastbuilder -> sphinx
-    # -- and this dep-set is precisely the one that no longer declares
-    # pssparser. `ivpm show deps` still shows a second path to it (pssfmt ->
-    # sphinx-pss), so dropping it silently happens to keep working, which is
-    # the worst of the available outcomes: the docs job would depend on which
-    # unrelated package happened to pull Sphinx in. Same reasoning as the theme
-    # above, and the same reasoning that put the theme there.
+    # SPHINX ITSELF, EXPLICITLY. It used to arrive down a four-link transitive
+    # chain -- root -> pssparser -> pyastbuilder -> sphinx -- and this dep-set
+    # is precisely the one that no longer declares pssparser. A second and
+    # equally accidental path (pssfmt -> sphinx-pss) survived that change and
+    # masked it, which is the worst of the available outcomes: the docs job
+    # depended on which unrelated package happened to pull Sphinx in. Removing
+    # pssfmt closed that path, so this entry is now the only reason Sphinx is
+    # in the venv -- load-bearing, not belt-and-braces. Same reasoning as the
+    # theme above, and the same reasoning that put the theme there.
     - name: sphinx
       src: pypi
 
@@ -98,23 +107,6 @@ package:
   # ====================================================================== #
   - name: source-dev
     deps:
-    - name: pssfmt
-      url: https://github.com/psstools/pssfmt.git
-      # EXPLICIT, and it is not optional here the way it is in default-dev.
-      # A dependency entry naming no `dep-set` inherits THE NAME OF THE SET
-      # THAT DECLARES IT -- so this entry asks pssfmt for a `source-dev`, and
-      # pssfmt declares only `default`/`default-dev`. In default-dev the same
-      # entry inherits `default-dev` and resolves by coincidence of naming,
-      # which is why the two copies of this dependency are not interchangeable
-      # and why only the canary -- the one job that passes `-d source-dev` --
-      # went red on it:
-      #
-      #   fatal: package 'pssfmt' does not contain dep-set 'source-dev'
-      #
-      # This is the "added to only one set" failure the header above warns
-      # about, arriving in its other shape: present in both, resolvable in one.
-      dep-set: default-dev
-
     - name: sphinx-rtd-theme
       src: pypi
 
@@ -125,6 +117,24 @@ package:
     - name: sphinx
       src: pypi
 
+    # ALWAYS SPELL DEPENDENCIES AS github.com URLs. This manifest is public --
+    # it ships in the repo, which is mirrored to GitHub and published to
+    # git.dvkit.org -- so it has to name a URL that an outside collaborator can
+    # actually clone. On a developer machine IVPM's site config remaps this to
+    # the local Forgejo mirror before auth is applied, so naming GitHub costs
+    # nothing here and is the only form that works everywhere.
+    #
+    # LOWERCASE `psstools`, DELIBERATELY. GitHub's canonical spelling of the org
+    # is `PSSTools` and it will happily serve either, but the site-config remap
+    # is a literal prefix match: `github.com/psstools/` is mapped and
+    # `github.com/PSSTools/` is not. The mixed-case form silently bypasses the
+    # mirror and clones from GitHub instead -- which works, and is therefore the
+    # kind of thing nobody notices until the mirror and GitHub disagree.
+    #
+    # This is the only git dependency left in the file, so it is also the only
+    # entry the two rules above currently have to bite on. They are stated here
+    # rather than deleted with the entry that used to carry them because the
+    # next git dep added -- to either set -- gets them wrong by default.
     - name: pssparser
       url: https://github.com/psstools/pssparser.git
       anonymous: true
@@ -147,6 +157,24 @@ package:
       #                       wasm needs emcc, and default-dev does not carry
       #                       it, so the plain dep-set gets as far as `emcmake:
       #                       not found`.
+      #
+      #                       NAMING IT IS ALSO NOT OPTIONAL, FOR A SECOND AND
+      #                       UNRELATED REASON. An entry that names no `dep-set`
+      #                       inherits THE NAME OF THE SET THAT DECLARES IT --
+      #                       so a bare entry here asks pssparser for a
+      #                       `source-dev`, and there isn't one:
+      #
+      #                         fatal: package 'pssparser' does not contain
+      #                                dep-set 'source-dev'
+      #
+      #                       An entry copied from a set whose name the
+      #                       dependency happens to declare resolves by
+      #                       coincidence and breaks on being copied into a set
+      #                       whose name it does not. That is how the header's
+      #                       "added to only one set" failure arrives in its
+      #                       other shape -- present in both, resolvable in one
+      #                       -- and only the canary, the one job that passes
+      #                       `-d source-dev`, goes red on it.
       #
       #   deps-mode: nested   pssparser's dependencies land in *its* deps-dir
       #                       rather than being flattened into ours.
