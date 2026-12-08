@@ -123,7 +123,8 @@
         "postinstall": "cd client && npm install && cd ../server && npm install",
         "test:client": "cd client && npm test",
         "test:contrib": "vitest run",
-        "test:grammar": "vscode-tmgrammar-test -g syntaxes/pss.tmLanguage.json \"test/grammar/*.pss\"",
+        "gen:grammar-keywords": "node scripts/gen-grammar-keywords.mjs",
+        "test:grammar":"vscode-tmgrammar-test -g syntaxes/pss.tmLanguage.json \"test/grammar/*.pss\"",
         "typecheck": "cd server && npm run typecheck && cd ../client && npm run typecheck"
     },
     "devDependencies": {

@@ -31,6 +31,9 @@
 					"include": "#constants"
 				},
 				{
+					"include": "#numbers"
+				},
+				{
 					"include": "#constraints"
 				},
 				{
@@ -80,7 +83,7 @@
 			"patterns": [
 				{
 					"name": "keyword.control.activity.pss",
-					"match": "\\b(parallel|sequence|match|default|while|repeat|foreach|replicate|with|do|select|schedule)\\b"
+					"match": "\\b(parallel|sequence|match|default|while|repeat|foreach|replicate|with|do|select|schedule|concat|eventually|overlap|yield)\\b"
 				},
 				{
 					"name": "keyword.other.activity.pss",
@@ -98,13 +101,21 @@
 					"name": "comment.line.double-slash.pss",
 					"begin": "\\/\\/",
 					"end": "$",
-					"patterns": [{ "include": "#FIXME-TODO-XXX"}]
+					"patterns": [
+						{
+							"include": "#FIXME-TODO-XXX"
+						}
+					]
 				},
 				{
 					"name": "comment.block.pss",
 					"begin": "\\/\\*",
 					"end": "\\*\\/",
-					"patterns": [{ "include": "#FIXME-TODO-XXX"}]
+					"patterns": [
+						{
+							"include": "#FIXME-TODO-XXX"
+						}
+					]
 				}
 			]
 		},
@@ -112,8 +123,16 @@
 			"patterns": [
 				{
 					"name": "constant.language.pss",
-					"match": "\\b(true|false)\\b"
+					"match": "\\b(true|false|null)\\b"
 				},
+				{
+					"name": "variable.language.pss",
+					"match": "\\b(this|super)\\b"
+				}
+			]
+		},
+		"numbers": {
+			"patterns": [
 				{
 					"name": "constant.numeric.decimal",
 					"match": "\\b(\\d[\\d.]*)\\b"
@@ -124,7 +143,7 @@
 			"patterns": [
 				{
 					"name": "keyword.other.constraint.pss",
-					"match": "\\b(constraint|dynamic|unique|forall)\\b"
+					"match": "\\b(constraint|unique|forall|soft|dist|iff|in|disable)\\b"
 				}
 			]
 		},
@@ -132,19 +151,22 @@
 			"patterns": [
 				{
 					"name": "keyword.control.pss",
-					"match": "\\b(return|if|else|break|continue|super)\\b"
+					"match": "\\b(return|if|else|break|continue)\\b"
+				},
+				{
+					"name": "keyword.control.directive.compile.pss",
+					"match": "\\b(compile)\\b(?:\\s+(has|assert)\\b)?"
 				}
-
 			]
 		},
 		"coverage": {
 			"patterns": [
 				{
 					"name": "keyword.other.coverage.pss",
-					"match": "\\b(covergroup|coverpoint|cross)\\b"
+					"match": "\\b(covergroup|coverpoint|cross|cover)\\b"
 				},
 				{
-					"name":  "keyword.control.coverage.pss",
+					"name": "keyword.control.coverage.pss",
 					"match": "\\b(bins|ignore_bins|illegal_bins)\\b"
 				}
 			]
@@ -158,7 +180,6 @@
 				{
 					"name": "keyword.other.fixmes.pss",
 					"match": "(?i:todo|xxx)"
-
 				}
 			]
 		},
@@ -169,8 +190,12 @@
 					"contentName": "meta.other.exec.block.sv.pss",
 					"end": "\\s*;",
 					"beginCaptures": {
-						"1": { "name": "keyword.other.exec.pss"},
-						"2": { "name": "support.constant.exec.pss"}
+						"1": {
+							"name": "keyword.other.exec.pss"
+						},
+						"2": {
+							"name": "support.constant.exec.pss"
+						}
 					},
 					"patterns": [
 						{
@@ -183,8 +208,12 @@
 					"contentName": "meta.other.exec.block.c.pss",
 					"end": "\\s*;",
 					"beginCaptures": {
-						"1": { "name": "keyword.other.exec.pss"},
-						"2": { "name": "support.constant.exec.pss"}
+						"1": {
+							"name": "keyword.other.exec.pss"
+						},
+						"2": {
+							"name": "support.constant.exec.pss"
+						}
 					},
 					"patterns": [
 						{
@@ -193,12 +222,19 @@
 					]
 				},
 				{
+					"include": "#exec-keywords"
+				}
+			]
+		},
+		"exec-keywords": {
+			"patterns": [
+				{
 					"name": "keyword.other.exec.pss",
 					"match": "\\b(exec)\\b"
 				},
 				{
 					"name": "support.constant.exec.pss",
-					"match": "\\b(declaration|file|header|run_start|run_end|pre_solve|post_solve|body)\\b"
+					"match": "\\b(declaration|file|header|run_start|run_end|pre_solve|post_solve|body|init_up|init_down|pre_body)\\b"
 				}
 			]
 		},
@@ -257,11 +293,10 @@
 		"import": {
 			"patterns": [
 				{
-					"match": "\\b(import|typedef)\\b",
-					"name": "keyword.control.import.pss"
+					"name": "keyword.control.import.pss",
+					"match": "\\b(import|typedef|as)\\b"
 				}
 			]
-
 		},
 		"operators": {
 			"patterns": [
@@ -289,7 +324,6 @@
 					"name": "keyword.operator.logical.pss",
 					"match": "!|&&|\\|\\|"
 				}
-				
 			]
 		},
 		"paths": {
@@ -298,8 +332,12 @@
 					"name": "meta.inst.package.pss",
 					"match": "(\\w+)(::)",
 					"captures": {
-						"1": { "name": "entity.name.type.pss" },
-						"2": { "name": "keyword.operator.pss" }
+						"1": {
+							"name": "entity.name.type.pss"
+						},
+						"2": {
+							"name": "keyword.operator.pss"
+						}
 					}
 				}
 			]
@@ -309,32 +347,38 @@
 				{
 					"name": "keyword.other.bind.pss",
 					"match": "\\b(bind)\\b"
+				},
+				{
+					"name": "keyword.other.randomize.pss",
+					"match": "\\b(randomize)\\b"
 				}
-
 			]
 		},
 		"storage": {
 			"patterns": [
 				{
 					"name": "storage.type.data.pss",
-					"match": "\\b(int|bit|bool|string|chandle)\\b"
+					"match": "\\b(int|bit|bool|string|chandle|float32|float64|void|numeric)\\b"
 				},
 				{
 					"name": "storage.modifier.pss",
-					"match": "\\b(input|output|inout|static|const|(in|out)put|inout|lock|share|pool|abstract)\\b"
+					"match": "\\b(input|output|inout|static|const|lock|share|pool|abstract|atomic|export|extend|instance|mutable|override|pure|ref|solve|symbol|target|type)\\b"
 				},
 				{
 					"name": "storage.modifier.other.pss",
 					"match": "\\b(rand|private|public|protected)\\b"
 				},
 				{
+					"name": "invalid.deprecated.dynamic.pss",
+					"match": "\\b(dynamic)\\b"
+				},
+				{
 					"name": "storage.type.pss",
-					"match": "\\b(action|component|package|struct|enum|resource|buffer|stream|state|function)\\b"
+					"match": "\\b(action|component|package|struct|enum|resource|buffer|stream|state|function|annotation|class|monitor)\\b"
 				},
 				{
 					"name": "support.class.collections.pss",
 					"match": "\\b(array|list|map|set)\\b"
-
 				}
 			]
 		}
