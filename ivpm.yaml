@@ -85,7 +85,7 @@ package:
 
     # SPHINX ITSELF, EXPLICITLY. It used to arrive down a four-link transitive
     # chain -- root -> pssparser -> pyastbuilder -> sphinx -- and this dep-set
-    # is precisely the one that no longer declares pssparser. A second and
+    # once declared no pssparser at all (the wheel below need not pull it). A second and
     # equally accidental path (pssfmt -> sphinx-pss) survived that change and
     # masked it, which is the worst of the available outcomes: the docs job
     # depended on which unrelated package happened to pull Sphinx in. Removing
@@ -93,6 +93,15 @@ package:
     # in the venv -- load-bearing, not belt-and-braces. Same reasoning as the
     # theme above, and the same reasoning that put the theme there.
     - name: sphinx
+      src: pypi
+
+    # THE REFERENCE CLI for server/test/core/differential.test.ts, which
+    # compares the WASM parser's markers with `packages/python/bin/pssparser`
+    # and skips when it is absent. A prebuilt wheel from PyPI: nothing is
+    # compiled, so the claim above holds. Keep its version in step with
+    # @psstools/pssparser in server/package.json; when they differ, the
+    # differential suite reports the drift as failures.
+    - name: pssparser
       src: pypi
 
   # ====================================================================== #
