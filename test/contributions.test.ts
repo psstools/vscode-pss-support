@@ -179,7 +179,7 @@ describe('snippets', () => {
       const body = ([] as string[]).concat(snippet.body).join('\n');
       for (const placeholder of body.match(/\$\{[^}]*\}/g) ?? []) {
         expect(placeholder, `${name} has a malformed placeholder ${placeholder}`)
-          .toMatch(/^\$\{\d+(:[^}]*)?\}$/);
+          .toMatch(/^\$\{\d+(:[^}]*|\|[^}|]+(,[^}|]+)*\|)?\}$/);
       }
     }
   });

@@ -109,7 +109,7 @@
     },
     "constraint_dynamic": {
         "prefix": "dynamic constraint",
-        "description": "Dynamic constraint block",
+        "description": "Dynamic constraint block (deprecated in PSS 3.1; prefer a named or generic constraint)",
         "body": [
             "dynamic constraint ${1:name} {",
             "\t$0",
@@ -273,7 +273,7 @@
     },
     "annotation_decl": {
         "prefix": "annotation",
-        "description": "Annotation declaration",
+        "description": "Annotation declaration (PSS 3.1)",
         "body": [
             "annotation ${1:name} {",
             "\t$0",
@@ -383,6 +383,84 @@
         "description": "Random field declaration",
         "body": [
             "rand ${1:bit[32]} ${2:name};$0"
+        ]
+    },
+    "annotation_use": {
+        "prefix": "@",
+        "description": "Annotation use (PSS 3.1)",
+        "body": [
+            "@${1:name} {.${2:field} = ${3:value}}$0"
+        ]
+    },
+    "generic_constraint_bool": {
+        "prefix": "constraint generic",
+        "description": "Generic (bool) constraint with parameters (PSS 3.1)",
+        "body": [
+            "constraint ${1:name}(${2:int} ${3:x}) {",
+            "\t$0",
+            "}"
+        ]
+    },
+    "generic_constraint_value": {
+        "prefix": "constraint generic value",
+        "description": "Generic constraint returning a value (PSS 3.1)",
+        "body": [
+            "constraint ${1:int} ${2:name}(${3:int} ${4:x}) ${5:x + 1};$0"
+        ]
+    },
+    "soft_constraint": {
+        "prefix": "soft",
+        "description": "Soft constraint",
+        "body": [
+            "soft ${1:expression};$0"
+        ]
+    },
+    "mutable_field": {
+        "prefix": "mutable",
+        "description": "Mutable component field (PSS 3.1)",
+        "body": [
+            "mutable ${1:int} ${2:name};$0"
+        ]
+    },
+    "export_function": {
+        "prefix": "export function",
+        "description": "Export a target function (PSS 3.1)",
+        "body": [
+            "export target function ${1:name};$0"
+        ]
+    },
+    "exec_tagged": {
+        "prefix": "exec tagged",
+        "description": "Tagged target-template exec block (header, declaration, run_start, run_end) (PSS 3.1)",
+        "body": [
+            "exec ${1|declaration,header,run_start,run_end|} ${2:C} = ${3:tag} : \"\"\"",
+            "\t$0",
+            "\"\"\";"
+        ]
+    },
+    "exec_template": {
+        "prefix": "exec template",
+        "description": "Target-template exec block in a triple-quoted string",
+        "body": [
+            "exec ${1:body} ${2:C} = \"\"\"",
+            "\t$0",
+            "\"\"\";"
+        ]
+    },
+    "monitor_overlap": {
+        "prefix": "overlap",
+        "description": "Monitor activity overlap block (PSS 3.1)",
+        "body": [
+            "overlap {",
+            "\t$0",
+            "}"
+        ]
+    },
+    "action_initializer": {
+        "prefix": "do with initializer",
+        "description": "Action traversal with field initializers (PSS 3.1)",
+        "body": [
+            "do ${1:action_type} {.${2:field} = ${3:value}};$0"
         ]
     }
 }
