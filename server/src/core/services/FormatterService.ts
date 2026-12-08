@@ -2,6 +2,9 @@ import { TextEdit } from '../types/TextEdit.js';
 import { SourceRange } from '../types/SourceRange.js';
 import { IConfiguration } from '../io/IConfiguration.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
+import type { CstApi } from '../format/Cst.js';
+import { formatSafely } from '../format/Verify.js';
+import { formatterCstApi } from '../parser/ParserHost.js';
 
 export interface FormatOptions {
   indentSize: number;
@@ -31,8 +34,18 @@ const DEFAULT_OPTIONS: FormatOptions = {
  *
  * Returns no edits when braces do not balance; callers holding an index use
  * `formatFile`, which also refuses a file that does not parse.
+ *
+ * When the parser has the formatter's CST API (`cstApi`, by default the
+ * server's parser), the pssfmt port runs instead, behind its fail-safe. So
+ * far that is the null formatter, so the edit list is empty; the whitespace
+ * path above stays the behaviour with a parser that lacks the API.
  */
-export function formatDocument(source: string, config?: IConfiguration): TextEdit[] {
+export function formatDocument(
+  source: string,
+  config?: IConfiguration,
+  cstApi: CstApi | undefined = formatterCstApi,
+): TextEdit[] {
+  if (cstApi !== undefined) return minimalEdit(source, formatSafely(cstApi, source).text);
   const opts = resolveOptions(config);
   const lines = scanLines(source);
   if (lines === undefined) return [];
@@ -88,6 +101,35 @@ export function formatFile(uri: string, index: WorkspaceIndex, config?: IConfigu
   const text = index.getText(uri);
   if (text === undefined || !index.parses(uri)) return [];
   return formatDocument(text, config);
+}
+
+/** One edit replacing the span where `before` and `after` differ; none when they are equal. */
+export function minimalEdit(before: string, after: string): TextEdit[] {
+  if (before === after) return [];
+  let start = 0;
+  const max = Math.min(before.length, after.length);
+  while (start < max && before[start] === after[start]) start++;
+  let end = 0;
+  while (end < max - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+  // Never split a `\r\n` or a surrogate pair: a position between them is not a real one.
+  const splits = (t: string, i: number): boolean =>
+    i > 0 && i < t.length && ((t[i - 1] === '\r' && t[i] === '\n') || /[\ud800-\udbff]/.test(t[i - 1]));
+  while (splits(before, start) || splits(after, start)) start--;
+  while (splits(before, before.length - end) || splits(after, after.length - end)) end--;
+  return [{
+    range: { start: positionAt(before, start), end: positionAt(before, before.length - end) },
+    newText: after.slice(start, after.length - end),
+  }];
+}
+
+function positionAt(text: string, offset: number): { line: number; character: number } {
+  let line = 0;
+  let lineStart = 0;
+  for (let i = text.indexOf('\n'); i >= 0 && i < offset; i = text.indexOf('\n', i + 1)) {
+    line++;
+    lineStart = i + 1;
+  }
+  return { line, character: offset - lineStart };
 }
 
 function resolveOptions(config?: IConfiguration): FormatOptions {

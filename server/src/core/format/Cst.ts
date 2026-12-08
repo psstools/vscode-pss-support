@@ -162,6 +162,15 @@ export class TokenStream implements Iterable<Token> {
     return this.tokens.map((t) => t.text).join('');
   }
 
+  /**
+   * Characters the lexer could not match. Lexer errors only: an unterminated
+   * construct can lex cleanly, so this is never a substitute for
+   * `Cst.numSyntaxErrors`.
+   */
+  get numErrors(): number {
+    return this.tokens.reduce((n, t) => n + (t.isError ? 1 : 0), 0);
+  }
+
   /** The default-channel tokens. */
   code(): Token[] {
     return this.tokens.filter((t) => t.channel === CHANNEL_DEFAULT);

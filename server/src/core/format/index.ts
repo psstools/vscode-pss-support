@@ -1,6 +1,7 @@
 /**
  * The PSS formatter, ported from pssfmt. Work in progress: the layout engine,
- * the token/CST view, comment attachment and the escape hatches so far.
+ * the token/CST view, comment attachment, the escape hatches, the null
+ * formatter, the emit boundary and the verifier/fail-safe so far.
  */
 
 export * from './layout/index.js';
@@ -22,3 +23,23 @@ export type { Cst, CstApi, RawCst, RawCstNode, RawToken } from './Cst.js';
 export { Comment, DEFAULT_MAX_BLANK_LINES, Trivia, TriviaMap } from './Trivia.js';
 export { DIRECTIVES, Hatches, NO_HATCHES, directiveOf, scanHatches, verbatimLines } from './Hatches.js';
 export type { Directive, HatchRegion } from './Hatches.js';
+export { NullResult, emitNull, formatNull } from './Null.js';
+export {
+  DEFAULT_FINISH_OPTIONS,
+  applyLineEnding,
+  detectLineEnding,
+  finish,
+  normalize,
+  resolveLineEnding,
+} from './Finish.js';
+export type { FinishOptions, LineEnding, LineEndingSource } from './Finish.js';
+export {
+  SafeResult,
+  Violation,
+  checkParseErrors,
+  checkTokenEquivalence,
+  formatSafely,
+  nullFormatter,
+  verify,
+} from './Verify.js';
+export type { FormatSafelyOptions, Formatter, SemicolonAllowance, VerifyOptions, ViolationKind } from './Verify.js';

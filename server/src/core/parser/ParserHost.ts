@@ -14,9 +14,18 @@
  * same guarantee is unavailable in CommonJS, where the only route to an
  * ESM-only dependency is `await import()` at some caller's expense.
  */
+import * as pssparser from '@psstools/pssparser';
 import { Parser, initPssParser } from '@psstools/pssparser';
 
+import { cstApiOf, type CstApi } from '../format/Cst.js';
+
 const wasm = await initPssParser();
+
+/**
+ * The formatter's token/CST API, or `undefined` when the installed parser
+ * predates it (3.7.2 has no `parseCst`). Read after initialisation above.
+ */
+export const formatterCstApi: CstApi | undefined = cstApiOf(pssparser);
 
 /**
  * A fresh parser with its own WASM-side session.
