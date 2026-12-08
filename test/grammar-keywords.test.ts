@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 // @ts-expect-error -- plain ESM script, no type declarations
-import { generate, groupPattern } from '../scripts/gen-grammar-keywords.mjs';
+import { generate, generateServerKeywords, groupPattern } from '../scripts/gen-grammar-keywords.mjs';
 
 /**
  * The grammar's keyword patterns are generated from scripts/pss-keywords.json.
@@ -46,6 +46,11 @@ function reachableMatches(): RegExp[] {
 describe('grammar keywords', () => {
   it('the grammar is up to date with scripts/pss-keywords.json', () => {
     expect(generate(grammarText, keywords), 'run `npm run gen:grammar-keywords`').toBe(grammarText);
+  });
+
+  it('the server\'s keyword list (completion) is up to date with scripts/pss-keywords.json', () => {
+    expect(generateServerKeywords(keywords), 'run `npm run gen:grammar-keywords`')
+      .toBe(read('server/src/core/services/PssKeywords.generated.ts'));
   });
 
   it('no keyword is listed twice, and no excluded word is listed', () => {

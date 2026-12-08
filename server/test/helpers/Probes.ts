@@ -1,4 +1,4 @@
-import { Diagnostic, DiagnosticSeverity } from '../../src/core/types/Diagnostic.js';
+import { Diagnostic, DiagnosticSeverity, DiagnosticTag } from '../../src/core/types/Diagnostic.js';
 import { DocumentSymbol, SymbolKind } from '../../src/core/types/DocumentSymbol.js';
 import { WorkspaceSymbol } from '../../src/core/types/WorkspaceSymbol.js';
 import { CompletionResult, CompletionKind } from '../../src/core/types/CompletionResult.js';
@@ -44,7 +44,8 @@ export function renderDiagnostics(diagnostics: Diagnostic[]): string {
       const col = d.range.start.character + 1;
       const severity = SEVERITY_NAMES[d.severity] ?? `severity${d.severity}`;
       const code = d.code ? `[${d.code}]` : '';
-      return `${line}:${col}: ${severity}${code}: ${d.message}`;
+      const tags = d.tags?.includes(DiagnosticTag.Deprecated) ? ' (deprecated)' : '';
+      return `${line}:${col}: ${severity}${code}: ${d.message}${tags}`;
     })
     .join('\n');
 }

@@ -11,10 +11,11 @@ import {
   NamedScopeChild,
   TypeScope,
 } from '../ast/generated/index.js';
+import type { Marker } from '@psstools/pssparser';
 import { Diagnostic, DiagnosticSeverity } from '../types/Diagnostic.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { newParser } from '../parser/ParserHost.js';
-import { markerToDiagnostic } from '../parser/MarkerDiagnostics.js';
+import { DEPRECATION_RULES, markerToDiagnostic } from '../parser/MarkerDiagnostics.js';
 import { coreLibraryCopyOf } from '../parser/CoreLibraryCopy.js';
 import { FileState } from './FileState.js';
 import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
@@ -369,7 +370,18 @@ export class WorkspaceIndex {
       }
     }
 
-    for (const marker of this.parser.markers) {
+    // Deprecation rules run even when the model has errors (`gateErrors: 0`):
+    // they only look at spellings, and an error in one file must not hide
+    // a deprecated construct in another. Markers in a `#last-good` shadow
+    // name no open file and drop out below, as the shadow's link markers do.
+    let lintMarkers: readonly Marker[] = [];
+    try {
+      lintMarkers = this.parser.runLint({ enabled: DEPRECATION_RULES, gateErrors: 0 }).markers;
+    } catch {
+      // Lint is advisory: a failure here must not cost the link's own markers.
+    }
+
+    for (const marker of [...this.parser.markers, ...lintMarkers]) {
       const uri = marker.file;
       if (uri === undefined) continue;
       const state = this.fileStates.get(uri);

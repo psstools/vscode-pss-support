@@ -60,5 +60,6 @@ export function convertDiagnostic(diag: Diagnostic): LspDiagnostic {
     code: diag.code,
     source: diag.source ?? 'pss',
     message: diag.message,
+    ...(diag.tags ? { tags: diag.tags } : {}),
   };
 }

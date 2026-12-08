@@ -8,7 +8,7 @@ import { pathToUri } from '../../src/core/io/UriUtils.js';
 import { DiagnosticSeverity } from '../../src/core/types/Diagnostic.js';
 import { newParser } from '../../src/core/parser/ParserHost.js';
 import { coreLibraryCopyOf } from '../../src/core/parser/CoreLibraryCopy.js';
-import { markerToDiagnostic } from '../../src/core/parser/MarkerDiagnostics.js';
+import { DEPRECATION_RULES, markerToDiagnostic } from '../../src/core/parser/MarkerDiagnostics.js';
 import { makeIndex } from '../helpers/Indexes.js';
 
 /**
@@ -148,7 +148,8 @@ const markerKey = (file: string, m: Marker) =>
 /**
  * The parser's own markers for a workspace: no server code involved, except
  * the server's policy of leaving stdlib copies out of the link
- * (CoreLibraryCopy.ts), which a bare parser has no way to know about.
+ * (CoreLibraryCopy.ts), which a bare parser has no way to know about, and
+ * its deprecation lint rules (`DEPRECATION_RULES`), which it runs alike.
  */
 function headlessMarkers(files: string[]): string[] {
   const parser = newParser();
@@ -163,7 +164,9 @@ function headlessMarkers(files: string[]): string[] {
     try { parser.link(); } catch { /* reported through markers */ }
     const byUri = new Map(files.map(f => [pathToUri(f), f]));
     const out: string[] = [];
-    for (const marker of parser.markers) {
+    // The server also runs the deprecation lint rules after the link, gate off.
+    const lint = parser.runLint({ enabled: DEPRECATION_RULES, gateErrors: 0 }).markers;
+    for (const marker of [...parser.markers, ...lint]) {
       const file = marker.file === undefined ? undefined : byUri.get(marker.file);
       if (file === undefined) continue;
       const d = markerToDiagnostic(marker);

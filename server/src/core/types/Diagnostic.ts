@@ -7,6 +7,12 @@ export enum DiagnosticSeverity {
   Hint = 4,
 }
 
+/** The LSP's diagnostic tags; a client may render `Deprecated` struck through. */
+export enum DiagnosticTag {
+  Unnecessary = 1,
+  Deprecated = 2,
+}
+
 export interface Diagnostic {
   range: SourceRange;
   severity: DiagnosticSeverity;
@@ -16,6 +22,7 @@ export interface Diagnostic {
   /** File ID from the AST -- used for routing diagnostics to the correct file. */
   fileId?: number;
   relatedInformation?: DiagnosticRelatedInformation[];
+  tags?: DiagnosticTag[];
 }
 
 export interface DiagnosticRelatedInformation {

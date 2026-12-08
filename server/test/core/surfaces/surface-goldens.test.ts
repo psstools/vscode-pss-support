@@ -435,3 +435,44 @@ describe('surface goldens: template regions (PSS 3.1)', () => {
       .toMatchFileSnapshot(golden('completion-31-templates'));
   });
 });
+
+describe('surface goldens: deprecations (PSS 3.1)', () => {
+  // pssparser reports each deprecated form: LINT601/602 with the link, LINT603
+  // from its rule engine, which the server runs after every link.
+  const src = [
+    'component pss_top {',
+    '    list<int> l;',
+    '    int arr[4];',
+    '    compile if (1) struct S { }',
+    '    action A {',
+    '        rand int x;',
+    '        dynamic constraint dc { x > 2; }',
+    '        constraint c1 { l.size > 0; }',
+    '        constraint c2 { arr.sum > 0; }',
+    '        activity { dc; }',
+    '    }',
+    '}',
+  ].join('\n');
+
+  it('deprecated constructs are warnings tagged deprecated', async () => {
+    await expect(renderDiagnostics(TestProject.fromFiles({ 'a.pss': src }).diagnostics('a.pss')))
+      .toMatchFileSnapshot(golden('diagnostics-31-deprecations'));
+  });
+
+  // The pssparser lint gate would skip every rule while any file has an
+  // error; deprecations are reported regardless.
+  it('an error in another file does not hide them', () => {
+    const p = TestProject.fromFiles({ 'a.pss': src, 'b.pss': 'struct T { foo_t f; }' });
+    expect(p.diagnostics('b.pss').map(d => d.code)).toEqual(['PSS002']);
+    expect(p.diagnostics('a.pss').filter(d => d.code === 'LINT603')).toHaveLength(3);
+  });
+
+  // Keyword completion comes from the shared list (scripts/pss-keywords.json):
+  // 3.1 keywords are offered, the deprecated `dynamic` never is.
+  it('keyword completion in an action body offers 3.1 keywords, not deprecated ones', () => {
+    const p = TestProject.fromFiles({ 'k.pss': 'component pss_top {\n    action A {\n        |\n    }\n}\n' });
+    const labels = p.completionsAt('k.pss').map(c => c.label);
+    expect(labels).toEqual(expect.arrayContaining(['mutable', 'instance', 'rand', 'constraint']));
+    expect(labels).not.toContain('dynamic');
+  });
+});

@@ -17,6 +17,7 @@ Keyword monitor -- keyword
 Keyword covergroup -- keyword
 Keyword pure -- keyword
 Keyword const -- keyword
+Keyword compile -- keyword
 Struct addr_claim_base_s -- struct
 Struct addr_claim_s -- struct
 Struct addr_region_base_s -- struct
@@ -57,5 +58,4 @@ Function use_symbolic_reg_names -- function
 Function write16 -- function
 Function write32 -- function
 Function write64 -- function
-Function write8 -- function
-... 69 more (129 total)
+... 70 more (130 total)

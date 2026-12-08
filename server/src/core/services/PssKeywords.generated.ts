@@ -1,0 +1,8 @@
+// Generated from scripts/pss-keywords.json by scripts/gen-grammar-keywords.mjs.
+// Do not edit: change the JSON file and run `npm run gen:grammar-keywords`.
+
+/** Every PSS keyword the grammar colours, deprecated ones included. */
+export const PSS_KEYWORDS: ReadonlySet<string> = new Set(["abstract", "action", "activity", "annotation", "array", "as", "atomic", "bind", "bins", "bit", "body", "bool", "break", "buffer", "chandle", "class", "compile", "component", "concat", "const", "constraint", "continue", "cover", "covergroup", "coverpoint", "cross", "declaration", "default", "disable", "dist", "do", "dynamic", "else", "enum", "eventually", "exec", "export", "extend", "false", "file", "float32", "float64", "forall", "foreach", "function", "header", "if", "iff", "ignore_bins", "illegal_bins", "import", "in", "init_down", "init_up", "inout", "input", "instance", "int", "join_branch", "join_first", "join_none", "join_select", "list", "lock", "map", "match", "monitor", "mutable", "null", "numeric", "output", "overlap", "override", "package", "parallel", "pool", "post_solve", "pre_body", "pre_solve", "private", "protected", "public", "pure", "rand", "randomize", "ref", "repeat", "replicate", "resource", "return", "run_end", "run_start", "schedule", "select", "sequence", "set", "share", "soft", "solve", "state", "static", "stream", "string", "struct", "super", "symbol", "target", "this", "true", "type", "typedef", "unique", "void", "while", "with", "yield"]);
+
+/** Keywords the LRM deprecates; never offered by completion. */
+export const PSS_DEPRECATED_KEYWORDS: ReadonlySet<string> = new Set(["dynamic"]);

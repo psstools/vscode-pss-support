@@ -10,7 +10,7 @@
  */
 import { Marker, MarkerSeverity } from '@psstools/pssparser';
 
-import { Diagnostic, DiagnosticSeverity } from '../types/Diagnostic.js';
+import { Diagnostic, DiagnosticSeverity, DiagnosticTag } from '../types/Diagnostic.js';
 
 function severityOf(s: MarkerSeverity): DiagnosticSeverity {
   switch (s) {
@@ -43,6 +43,19 @@ export const UNKNOWN_SYMBOL = 'PSS002';
  * the one boundary that already translates markers, and should be deleted
  * once `Marker.code` becomes required.
  */
+/**
+ * The catalogue's deprecation markers (family `evolution`): constructs the LRM
+ * still accepts but has replaced. LINT601 (brace-less `compile if`) and LINT602
+ * (traversing a `dynamic` constraint) are core markers and arrive with the
+ * link; LINT603 (`dynamic constraint`, `.size`/`.sum` without parentheses) is
+ * a loaded rule, which only `Parser.runLint` evaluates: `DEPRECATION_RULES`.
+ * Each gets the `Deprecated` tag, so the editor can strike the text through.
+ */
+const DEPRECATION_CODES = new Set(['LINT601', 'LINT602', 'LINT603']);
+
+/** The lint rules the server runs after every link (see `DEPRECATION_CODES`). */
+export const DEPRECATION_RULES = ['LINT603'];
+
 const UNDEFINED_TYPE = /^unknown (type|identifier) '/;
 
 export function markerToDiagnostic(marker: Marker): Diagnostic {
@@ -66,6 +79,10 @@ export function markerToDiagnostic(marker: Marker): Diagnostic {
     diagnostic.code = marker.code;
   } else if (UNDEFINED_TYPE.test(marker.message)) {
     diagnostic.code = UNKNOWN_SYMBOL;
+  }
+
+  if (diagnostic.code !== undefined && DEPRECATION_CODES.has(diagnostic.code)) {
+    diagnostic.tags = [DiagnosticTag.Deprecated];
   }
 
   if (marker.related.length > 0) {

@@ -46,40 +46,60 @@ import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
 import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
 import { findSymbolScope } from '../ast/SymbolLookup.js';
 import { IConfiguration } from '../io/IConfiguration.js';
+import { PSS_DEPRECATED_KEYWORDS, PSS_KEYWORDS } from './PssKeywords.generated.js';
 
 // ── Keyword lists ───────────────────────────────────────────────
 
-const TOP_LEVEL_KEYWORDS = [
+/**
+ * A context's keyword list, checked against the shared keyword list
+ * (scripts/pss-keywords.json, via PssKeywords.generated.ts) when the module
+ * loads: a word the grammar does not know, or one the LRM deprecates, is a
+ * mistake here, and fails every completion test rather than going unnoticed.
+ * Which keywords fit which context is still chosen here; the JSON file does
+ * not say.
+ */
+export function keywords(...words: string[]): readonly string[] {
+  for (const w of words) {
+    if (!PSS_KEYWORDS.has(w)) throw new Error(`completion keyword '${w}' is not in scripts/pss-keywords.json`);
+    if (PSS_DEPRECATED_KEYWORDS.has(w)) throw new Error(`completion keyword '${w}' is deprecated`);
+  }
+  return words;
+}
+
+const TOP_LEVEL_KEYWORDS = keywords(
   'action', 'abstract', 'component', 'struct', 'buffer', 'resource',
   'stream', 'state', 'enum', 'package', 'import', 'extend', 'function',
   'typedef', 'annotation', 'monitor', 'covergroup', 'pure', 'const',
-];
+  'compile',
+);
 
-const ACTION_BODY_KEYWORDS = [
+const ACTION_BODY_KEYWORDS = keywords(
   'rand', 'constraint', 'activity', 'exec', 'input', 'output',
   'lock', 'share', 'action', 'override', 'static', 'const',
-];
+  'mutable', 'instance', 'ref', 'pool', 'bind', 'covergroup', 'compile',
+);
 
-const CONSTRAINT_KEYWORDS = [
+const CONSTRAINT_KEYWORDS = keywords(
   'foreach', 'forall', 'if', 'else', 'unique', 'default', 'dist',
-  'soft', 'implies', 'in',
-];
+  'soft', 'in', 'disable',
+);
 
-const ACTIVITY_KEYWORDS = [
+const ACTIVITY_KEYWORDS = keywords(
   'do', 'parallel', 'schedule', 'sequence', 'select', 'replicate',
   'repeat', 'foreach', 'if', 'else', 'match', 'bind', 'constraint',
-  'atomic', 'symbol', 'super',
-];
+  'atomic', 'symbol', 'super', 'join_branch', 'join_select',
+  'join_none', 'join_first',
+);
 
-const EXEC_KEYWORDS = [
+const EXEC_KEYWORDS = keywords(
   'if', 'else', 'while', 'repeat', 'foreach', 'forall', 'match',
-  'return', 'break', 'continue', 'yield',
-];
+  'return', 'break', 'continue', 'yield', 'randomize',
+);
 
-const BUILTIN_TYPES: readonly string[] = [
+const BUILTIN_TYPES: readonly string[] = keywords(
   'bit', 'int', 'bool', 'string', 'chandle', 'void',
   'float32', 'float64',
-];
+);
 
 // ── Main entry point ────────────────────────────────────────────
 
