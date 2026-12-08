@@ -1,7 +1,8 @@
 /**
  * The PSS formatter, ported from pssfmt. Work in progress: the layout engine,
  * the token/CST view, comment attachment, the escape hatches, the null
- * formatter, the emit boundary and the verifier/fail-safe so far.
+ * formatter, the emit boundary, the verifier/fail-safe and the style policy so
+ * far. The rule layer lives under `rules/` and is not re-exported yet.
  */
 
 export * from './layout/index.js';
@@ -32,7 +33,23 @@ export {
   normalize,
   resolveLineEnding,
 } from './Finish.js';
-export type { FinishOptions, LineEnding, LineEndingSource } from './Finish.js';
+export type { FinishOptions, LineEndingSource } from './Finish.js';
+export {
+  BraceMode,
+  BreakMode,
+  Construct,
+  DEFAULT_SPACING,
+  DEFAULT_STYLE,
+  LineEnding,
+  PackMode,
+  SPACED,
+  SemicolonMode,
+  Site,
+  Spacing,
+  Style,
+  TIGHT,
+} from './Style.js';
+export type { Overrides, StyleInit } from './Style.js';
 export {
   SafeResult,
   Violation,
