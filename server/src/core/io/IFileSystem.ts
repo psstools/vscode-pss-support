@@ -14,4 +14,9 @@ export interface IFileSystem {
   exists(path: string): boolean;
   /** True if the path exists and is a directory. */
   isDirectory(path: string): boolean;
+  /**
+   * The path with every symlink resolved, or the path itself if it cannot be
+   * resolved. Optional: a filesystem without links need not provide it.
+   */
+  realPath?(path: string): string;
 }

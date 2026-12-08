@@ -133,6 +133,12 @@ describe('discovery on disk', () => {
     mkdirSync(join(dir, 'looped'));
     writeFileSync(join(dir, 'looped', 'pkg.pss'), PKG);
     symlinkSync(join(dir, 'looped'), join(dir, 'looped', 'loop'), 'dir');
+    // A link to a directory outside the root, reached twice.
+    mkdirSync(join(dir, 'shared'));
+    writeFileSync(join(dir, 'shared', 'lib.pss'), PKG);
+    mkdirSync(join(dir, 'uses-shared'));
+    symlinkSync(join(dir, 'shared'), join(dir, 'uses-shared', 'lib1'), 'dir');
+    symlinkSync(join(dir, 'shared'), join(dir, 'uses-shared', 'lib2'), 'dir');
   });
 
   afterAll(() => {
@@ -142,14 +148,16 @@ describe('discovery on disk', () => {
   const discover = (sub: string) =>
     new FileSystemDiscovery(nodeFileSystem).discoverFiles(pathToUri(join(dir, sub)), '.pss');
 
-  it.fails('a symlinked directory inside the root is indexed once', async () => {
-    // Step 3 item 3: discovery dedupes by path, not by real path.
+  it('a symlinked directory inside the root is indexed once', async () => {
     expect(await discover('linked')).toHaveLength(1);
   });
 
-  it.fails('a symlink loop does not index the same file again at every level', async () => {
-    // Step 3 item 3: the loop is only stopped by the OS's ELOOP limit.
+  it('a symlink loop does not index the same file again at every level', async () => {
     expect(await discover('looped')).toHaveLength(1);
+  });
+
+  it('a symlinked directory outside the root is followed, once', async () => {
+    expect(await discover('uses-shared')).toEqual([pathToUri(join(dir, 'uses-shared', 'lib1', 'lib.pss'))]);
   });
 
   it('overlapping roots (a parent and its child) index each file once', async () => {

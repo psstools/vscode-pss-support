@@ -54,6 +54,7 @@ import { loadPSSConfig, PSSConfigAdapter } from '../core/config/PSSConfigLoader.
 import { IConfiguration } from '../core/io/IConfiguration.js';
 import { uriToPath } from '../core/io/UriUtils.js';
 import { nodeFileSystem } from '../core/io/NodeFileSystem.js';
+import { FileSystemDiscovery } from '../core/io/FileSystemDiscovery.js';
 import { workspaceRoots, serverInitOptions, ServerInitOptions } from './InitParams.js';
 import { clientSupport, ClientSupport } from './ClientSupport.js';
 
@@ -79,16 +80,19 @@ export function startLanguageServer(
 
   const index = new WorkspaceIndex();
 
-  /** Workspace root paths, '/'-terminated; set once the scan starts. */
-  let rootPaths: string[] = [];
+  /** Workspace root URIs; set once the scan starts. */
+  let rootUris: string[] = [];
+  /** Decides which files belong to the workspace, for the scan and for later events. */
+  const discovery = new FileSystemDiscovery(nodeFileSystem);
+  /** True for a file the workspace scan would index (under a root, not excluded). */
+  const inWorkspace = (uri: string) =>
+    uri.startsWith('file://') && rootUris.some(root => discovery.accepts(root, uri));
 
   const session = new DocumentSession(index, {
     // A closed workspace file reverts to disk; one from elsewhere leaves the link.
     readDiskText: (uri) => {
-      if (!uri.startsWith('file://')) return undefined;
-      const path = uriToPath(uri).replace(/\\/g, '/');
-      if (!rootPaths.some(root => path.startsWith(root))) return undefined;
-      return nodeFileSystem.readFile(path);
+      if (!inWorkspace(uri)) return undefined;
+      return nodeFileSystem.readFile(uriToPath(uri));
     },
     debounceMs: options.debounceMs,
     onDiagnostics: (uri, diagnostics) => {
@@ -159,7 +163,7 @@ export function startLanguageServer(
 
   // After initialization, scan the workspace for all .pss files
   connection.onInitialized(async () => {
-    const rootUris = workspaceRoots(initParams);
+    rootUris = workspaceRoots(initParams);
     if (rootUris.length === 0) {
       // Single-file mode: open documents are still served, one at a time.
       connection.console.info('[workspace] No workspace root; serving open documents only');
@@ -167,7 +171,6 @@ export function startLanguageServer(
     }
 
     config = new PSSConfigAdapter(loadPSSConfig(uriToPath(rootUris[0])));
-    rootPaths = rootUris.map(u => uriToPath(u).replace(/\\/g, '/').replace(/\/?$/, '/'));
 
     // Ask the client to watch .pss files. Without this, only VS Code (whose
     // extension sets up its own watcher) tells the server about files created,
@@ -181,7 +184,7 @@ export function startLanguageServer(
       });
     }
 
-    const loader = new WorkspaceLoader();
+    const loader = new WorkspaceLoader({ discovery });
     const added = await loader.loadInto(index, rootUris);
     connection.console.info(`[workspace] Indexed ${added.length} .pss files`);
 
@@ -304,7 +307,7 @@ export function startLanguageServer(
       if (!event.uri.endsWith('.pss')) continue;
       if (event.type === 3 /* Deleted */) {
         session.didDeleteOnDisk(event.uri);
-      } else if (event.uri.startsWith('file://')) {
+      } else if (inWorkspace(event.uri) || index.getAST(event.uri)) {
         const text = nodeFileSystem.readFile(uriToPath(event.uri));
         if (text !== undefined) session.didChangeOnDisk(event.uri, text);
       }

@@ -63,6 +63,11 @@ export class MemFileSystem implements IFileSystem {
     }
     return false;
   }
+
+  /** No links in memory: every path is already real. */
+  realPath(path: string): string {
+    return normalize(path);
+  }
 }
 
 /** Collapse '\' to '/' and strip any trailing separator. */

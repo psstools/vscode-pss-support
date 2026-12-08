@@ -43,6 +43,66 @@ describe('FileSystemDiscovery', () => {
   });
 });
 
+describe('FileSystemDiscovery excludes and includes', () => {
+  const discover = (files: Record<string, string>) =>
+    new FileSystemDiscovery(new MemFileSystem(files)).discoverFiles('file:///ws', '.pss');
+  const rel = (uris: string[]) => uris.map(u => u.slice('file:///ws/'.length));
+
+  it('skips build and out directories at any depth', async () => {
+    expect(rel(await discover({
+      '/ws/a.pss': '',
+      '/ws/build/gen.pss': '',
+      '/ws/sub/out/gen.pss': '',
+      '/ws/builder/b.pss': '',
+    }))).toEqual(['a.pss', 'builder/b.pss']);
+  });
+
+  it('skips an ivpm packages/ deps-dir but not an ordinary packages/ directory', async () => {
+    expect(rel(await discover({
+      '/ws/ivpm.yaml': 'package: { name: x }',
+      '/ws/packages/dep/std.pss': '',
+      '/ws/src/packages/mine.pss': '',
+    }))).toEqual(['src/packages/mine.pss']);
+  });
+
+  it('honours exclude patterns from .pssconfig.json', async () => {
+    expect(rel(await discover({
+      '/ws/.pssconfig.json': JSON.stringify({ exclude: ['gen', 'tests/*_old.pss', '/vendor/'] }),
+      '/ws/a.pss': '',
+      '/ws/x/gen/g.pss': '',
+      '/ws/tests/t.pss': '',
+      '/ws/tests/t_old.pss': '',
+      '/ws/vendor/v.pss': '',
+      '/ws/x/vendor/v.pss': '',
+    }))).toEqual(['a.pss', 'tests/t.pss', 'x/vendor/v.pss']);
+  });
+
+  it('keeps only included files when include is set', async () => {
+    expect(rel(await discover({
+      '/ws/.pssconfig.json': JSON.stringify({ include: ['src', 'lib/**/*_pkg.pss'] }),
+      '/ws/top.pss': '',
+      '/ws/src/a.pss': '',
+      '/ws/src/deep/b.pss': '',
+      '/ws/lib/x/y_pkg.pss': '',
+      '/ws/lib/x/y.pss': '',
+    }))).toEqual(['lib/x/y_pkg.pss', 'src/a.pss', 'src/deep/b.pss']);
+  });
+
+  it('accepts() applies the same rules to a single file', () => {
+    const d = new FileSystemDiscovery(new MemFileSystem({
+      '/ws/.pssconfig.json': JSON.stringify({ exclude: ['gen'] }),
+      '/ws/ivpm.yaml': '',
+    }));
+    expect(d.accepts('file:///ws', 'file:///ws/a/b.pss')).toBe(true);
+    expect(d.accepts('file:///ws', 'file:///ws/a/gen/b.pss')).toBe(false);
+    expect(d.accepts('file:///ws', 'file:///ws/build/b.pss')).toBe(false);
+    expect(d.accepts('file:///ws', 'file:///ws/packages/dep/b.pss')).toBe(false);
+    expect(d.accepts('file:///ws', 'file:///ws/.git/b.pss')).toBe(false);
+    expect(d.accepts('file:///ws', 'file:///elsewhere/b.pss')).toBe(false);
+    expect(d.accepts('file:///ws', 'file:///ws/a/b.txt')).toBe(false);
+  });
+});
+
 describe('WorkspaceLoader', () => {
   it('populates an index from a filesystem root', async () => {
     const fs = projectFs();
