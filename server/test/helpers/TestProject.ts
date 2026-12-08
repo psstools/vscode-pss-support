@@ -32,7 +32,7 @@ import { getSignatureHelp } from '../../src/core/services/SignatureService.js';
 import { getCodeLenses, CodeLensItem } from '../../src/core/services/CodeLensService.js';
 import { getCodeActions, CodeAction } from '../../src/core/services/CodeActionService.js';
 import { prepareRename, rename } from '../../src/core/services/RenameService.js';
-import { formatDocument } from '../../src/core/services/FormatterService.js';
+import { formatFile } from '../../src/core/services/FormatterService.js';
 import { prepareCallHierarchy } from '../../src/core/services/CallHierarchyService.js';
 import { prepareTypeHierarchy } from '../../src/core/services/TypeHierarchyService.js';
 
@@ -337,7 +337,7 @@ export class TestProject {
   }
 
   format(name: string): TextEdit[] {
-    return formatDocument(this.text(name), this.ast(name), this.config);
+    return formatFile(this.uri(name), this.index, this.config);
   }
 
   /** The formatted text of a file, with the edits already applied. */

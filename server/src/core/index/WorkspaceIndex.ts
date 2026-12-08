@@ -121,6 +121,17 @@ export class WorkspaceIndex {
     return this.fileStates.get(uri)?.text;
   }
 
+  /**
+   * Whether the file's current text parses. False for a file with a syntax
+   * error (its AST then comes from older text) and for an unknown file.
+   */
+  public parses(uri: string): boolean {
+    uri = canonicalUri(uri);
+    this.ensureParsed();
+    const state = this.fileStates.get(uri);
+    return state !== undefined && !state.parseFailed;
+  }
+
   /** Get all diagnostics for a file (triggers a re-parse if needed). */
   public getDiagnostics(uri: string): Diagnostic[] {
     uri = canonicalUri(uri);
@@ -301,15 +312,18 @@ export class WorkspaceIndex {
       if (copyOf !== undefined) {
         stdlibCopies.set(uri, copyOf);
         state.ast = null;
+        state.parseFailed = false;
         continue;
       }
       try {
         this.parser.parseSources([{ name: uri, content: text }]);
         state.lastGoodText = text;
+        state.parseFailed = false;
       } catch {
         // The markers carry the detail; they are read back below. A file that
         // fails here contributes its last good text instead, if it has one.
         broken.add(uri);
+        state.parseFailed = true;
         if (state.lastGoodText === undefined) continue;
         const shadow = uri + LAST_GOOD_SUFFIX;
         try {

@@ -1,55 +1,42 @@
 import { describe, it, expect } from 'vitest';
-import { parseSource } from '../../helpers/ParseHelper.js';
 import { formatDocument } from '../../../src/core/services/FormatterService.js';
+import { applyTextEdits } from '../../helpers/TestProject.js';
 
 function format(source: string): string {
-  const ast = parseSource(source)!;
-  const edits = formatDocument(source, ast);
-  if (edits.length === 0) return source;
-  return edits[0].newText;
+  return applyTextEdits(source, formatDocument(source));
 }
 
 describe('FormatterService', () => {
-  it('should format a struct with proper indentation', () => {
-    const result = format('struct s { rand bit[32] x; }');
-    expect(result).toContain('struct s {');
-    expect(result).toContain('    rand');
+  it('re-indents by brace depth', () => {
+    expect(format('package p {\nstruct s {\n  rand bit[32] x;\n      }\n}\n'))
+      .toBe('package p {\n    struct s {\n        rand bit[32] x;\n    }\n}\n');
   });
 
-  it('should format empty struct', () => {
-    const result = format('struct s { }');
-    expect(result).toContain('struct s');
+  it('keeps one-line declarations on one line', () => {
+    expect(format('component c { action a { rand bit[32] x; } }\n'))
+      .toBe('component c { action a { rand bit[32] x; } }\n');
   });
 
-  it('should format package with contents', () => {
-    const result = format('package p { struct s { } }');
-    expect(result).toContain('package p {');
-    expect(result).toContain('    struct s');
+  it('strips trailing whitespace and empties blank lines', () => {
+    expect(format('struct s {   \n    \n    int x;\t\n}\n')).toBe('struct s {\n\n    int x;\n}\n');
   });
 
-  it('should format enum with items', () => {
-    const result = format('enum e { A, B, C }');
-    expect(result).toContain('enum e {');
+  it('inserts a final newline', () => {
+    expect(format('struct s { }')).toBe('struct s { }\n');
   });
 
-  it('should insert final newline', () => {
-    const result = format('struct s { }');
-    expect(result.endsWith('\n')).toBe(true);
+  it('returns no edits for empty source', () => {
+    expect(formatDocument('')).toHaveLength(0);
   });
 
-  it('should format component with actions', () => {
-    const result = format('component c { action a { rand bit[32] x; } }');
-    expect(result).toContain('component c {');
+  it('leaves continuation lines inside parentheses as written', () => {
+    const src = 'struct s {\n    constraint c {\n        f(1,\n              2);\n    }\n}\n';
+    expect(format(src)).toBe(src);
   });
 
-  it('should return empty edits for empty source', () => {
-    const ast = parseSource('')!;
-    const edits = formatDocument('', ast);
-    expect(edits).toHaveLength(0);
-  });
-
-  it('should handle import statements', () => {
-    const result = format('package p { import a::*; }');
-    expect(result).toContain('import a::*;');
+  it('honours the configured indent size', () => {
+    const config = { get: <T>(key: string, dflt: T): T => (key === 'pss.format.indentSize' ? 2 as T : dflt) };
+    expect(applyTextEdits('struct s {\nint x;\n}\n', formatDocument('struct s {\nint x;\n}\n', config)))
+      .toBe('struct s {\n  int x;\n}\n');
   });
 });

@@ -11,6 +11,7 @@ import {
 } from 'vscode-languageserver-protocol/node.js';
 import { pathToUri } from '../../src/core/io/UriUtils.js';
 import { workspaceRoots } from '../../src/lsp/InitParams.js';
+import { applyTextEdits } from '../helpers/TestProject.js';
 import {
   startTestServer,
   initialize,
@@ -119,7 +120,7 @@ describe('workspace root over the protocol', () => {
       textDocument: { uri: topUri },
       options: { tabSize: 4, insertSpaces: true },
     }) as TextEdit[];
-    expect(edits.map(e => e.newText).join('')).toContain('\n  data_s cfg;');
+    expect(applyTextEdits(TOP_TEXT, edits)).toContain('\n  data_s cfg;\n  nowhere_s bad;\n');
   });
 
   it('no root: serves an opened file on its own', async () => {

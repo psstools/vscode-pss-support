@@ -16,6 +16,8 @@ export class FileState {
    */
   public lastGoodText: string | undefined;
   public ast: GlobalScope | null;
+  /** The last link could not parse `text` (a syntax error). */
+  public parseFailed: boolean;
   public syntaxDiagnostics: Diagnostic[];
   public semanticDiagnostics: Diagnostic[];
   /** URIs of files this file depends on (imports, type references) */
@@ -29,6 +31,7 @@ export class FileState {
     this.text = '';
     this.lastGoodText = undefined;
     this.ast = null;
+    this.parseFailed = false;
     this.syntaxDiagnostics = [];
     this.semanticDiagnostics = [];
     this.dependencies = new Set();
