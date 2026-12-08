@@ -29,6 +29,9 @@ import { lspChar } from '../ast/SourceLoc.js';
  * implementations of the same rules disagree eventually, and while both ran
  * every undefined type was reported twice, once in each vocabulary.
  */
+/** Parser-side name of a file's last good text; '#' never appears raw in a canonical URI. */
+const LAST_GOOD_SUFFIX = '#last-good';
+
 export class WorkspaceIndex {
   private fileStates = new Map<string, FileState>();
   private parser = newParser();
@@ -255,6 +258,12 @@ export class WorkspaceIndex {
    * identifier in the file stop resolving the moment a brace was opened,
    * which is exactly when completion is wanted. The stale tree is wrong only
    * about the edit in progress; it is right about everything else in the file.
+   *
+   * For the same reason the link sees the file's last good text, not nothing:
+   * otherwise every file that uses it would report its types as unknown while
+   * one brace is open. That text is parsed under a shadow name, so the markers
+   * it raises (stale positions) are dropped, and the broken text's own syntax
+   * markers are the ones reported. Its unit becomes the file's tree.
    */
   private ensureParsed(): void {
     if (!this.parseStale) return;
@@ -269,13 +278,24 @@ export class WorkspaceIndex {
     this.parser.clearMarkers();
 
     const broken = new Set<string>();
+    const shadows = new Map<string, string>();
     for (const [uri, state] of this.fileStates) {
+      const text = state.text ?? '';
       try {
-        this.parser.parseSources([{ name: uri, content: state.text ?? '' }]);
+        this.parser.parseSources([{ name: uri, content: text }]);
+        state.lastGoodText = text;
       } catch {
         // The markers carry the detail; they are read back below. A file that
-        // fails here simply contributes no unit.
+        // fails here contributes its last good text instead, if it has one.
         broken.add(uri);
+        if (state.lastGoodText === undefined) continue;
+        const shadow = uri + LAST_GOOD_SUFFIX;
+        try {
+          this.parser.parseSources([{ name: shadow, content: state.lastGoodText }]);
+          shadows.set(shadow, uri);
+        } catch {
+          // Parsed before, so cannot fail; if it does, the file just drops out.
+        }
       }
     }
 
@@ -290,6 +310,12 @@ export class WorkspaceIndex {
     // carry them and the analyzer keys diagnostics by them, so any id this
     // class invented would fail to line up with the tree it is indexing.
     for (const [fileid, name] of this.parser.fileMap()) {
+      const shadowOf = shadows.get(name);
+      if (shadowOf !== undefined) {
+        // Nodes of the shadow tree belong to the real file; set last, below.
+        this.fileIdToUri.set(fileid, shadowOf);
+        continue;
+      }
       this.uriToFileId.set(name, fileid);
       this.fileIdToUri.set(fileid, name);
     }
@@ -315,6 +341,8 @@ export class WorkspaceIndex {
       unit.filename = uri;
       state.ast = unit;
       reparsed.add(uri);
+      // The broken parse may have registered an id with no unit; the tree's wins.
+      this.uriToFileId.set(uri, unit.fileid);
     }
 
     // A file holding a stale tree still needs its id in the maps: the tree's

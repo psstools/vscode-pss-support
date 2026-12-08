@@ -195,9 +195,8 @@ describe('a file opened from outside the workspace', () => {
 });
 
 describe('a file with a syntax error', () => {
-  it.fails('does not cascade unknown-type errors into the files that use it', () => {
-    // Step 3 item 5: the broken file drops out of the link, so top.pss gets
-    // "unknown type 'p'" and "unknown type 'data_s'".
+  it('does not cascade unknown-type errors into the files that use it', () => {
+    // The broken file's last good text stays in the link.
     const { index, session } = setup();
     const pkg = 'file:///ws/pkg.pss';
     const top = 'file:///ws/top.pss';
@@ -211,6 +210,33 @@ describe('a file with a syntax error', () => {
 
     expect(index.getDiagnostics(pkg).some(d => d.severity === 1)).toBe(true);
     expect(index.getDiagnostics(top)).toEqual([]);
+  });
+
+  it('stands in its last good text only until the error is fixed', () => {
+    const { index, session } = setup();
+    const pkg = 'file:///ws/pkg.pss';
+    const top = 'file:///ws/top.pss';
+    index.addFile(pkg, PKG);
+    index.addFile(top, TOP);
+
+    session.didChangeContent(pkg, 'package p { struct ');
+    session.flushAll();
+    expect(index.getFileUris().sort()).toEqual([pkg, top]);
+    expect(index.getFileIdForUri(pkg)).toBeDefined();
+    expect(index.getUriForFileId(index.getFileIdForUri(pkg)!)).toBe(pkg);
+
+    // Fixed, but data_s is gone: top must now see the new text, not the old.
+    session.didChangeContent(pkg, 'package p { struct other_s { } }\n');
+    session.flushAll();
+    expect(index.getDiagnostics(pkg)).toEqual([]);
+    expect(index.getDiagnostics(top).some(d => d.message.includes('data_s'))).toBe(true);
+  });
+
+  it('a file that has never parsed still drops out of the link', () => {
+    const index = makeIndex();
+    index.addFile('file:///ws/pkg.pss', 'package p { struct data_s { ');
+    index.addFile('file:///ws/top.pss', TOP);
+    expect(index.getDiagnostics('file:///ws/top.pss').length).toBeGreaterThan(0);
   });
 });
 

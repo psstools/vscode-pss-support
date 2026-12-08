@@ -10,6 +10,11 @@ export class FileState {
   public version: number;
   /** The source text the current AST was built from. */
   public text: string;
+  /**
+   * The last text that parsed, linked in place of `text` while `text` has a
+   * syntax error (see WorkspaceIndex.ensureParsed). Undefined until one has.
+   */
+  public lastGoodText: string | undefined;
   public ast: GlobalScope | null;
   public syntaxDiagnostics: Diagnostic[];
   public semanticDiagnostics: Diagnostic[];
@@ -22,6 +27,7 @@ export class FileState {
     this.uri = uri;
     this.version = version;
     this.text = '';
+    this.lastGoodText = undefined;
     this.ast = null;
     this.syntaxDiagnostics = [];
     this.semanticDiagnostics = [];
