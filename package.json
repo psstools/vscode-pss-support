@@ -33,6 +33,12 @@
     ],
     "main": "./client/out/extension",
     "contributes": {
+        "semanticTokenModifiers": [
+            {
+                "id": "mutable",
+                "description": "PSS 3.1 `mutable` component data, which may change after init_up"
+            }
+        ],
         "languages": [
             {
                 "id": "pss",

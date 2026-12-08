@@ -19,6 +19,8 @@ import {
   GenericConstraintDeclValue,
   GenericConstraintParam,
   DataTypeBool,
+  DataTypeChandle,
+  DataTypeRef,
   DataTypeInt,
   DataTypeString,
   DataTypeFloat,
@@ -251,6 +253,8 @@ export function getDataTypeName(dt: unknown): string {
   if (dt instanceof DataTypeInt) return dt.is_signed ? 'int' : 'bit';
   if (dt instanceof DataTypeString) return 'string';
   if (dt instanceof DataTypeFloat) return dt.is_float64 ? 'float64' : 'float32';
+  if (dt instanceof DataTypeChandle) return 'chandle';
+  if (dt instanceof DataTypeRef) return 'ref ' + getDataTypeName(dt.type);
   if (dt instanceof DataTypeUserDefined) {
     return dt.type_id?.elems.map(e => e.id?.id).join('::') ?? '?';
   }

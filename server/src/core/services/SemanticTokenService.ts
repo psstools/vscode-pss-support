@@ -30,7 +30,7 @@ import {
   enums,
 } from '../ast/generated/index.js';
 import { SemanticToken } from '../types/SemanticToken.js';
-import { getNodeName } from '../ast/ASTUtils.js';
+import { getNodeName, isGenericConstraint } from '../ast/ASTUtils.js';
 import { Location } from '../ast/generated/index.js';
 import { lspChar } from '../ast/SourceLoc.js';
 
@@ -48,6 +48,7 @@ export enum TokenType {
   comment = 9,
   decorator = 10,
   namespace = 11,
+  typeParameter = 12,
 }
 
 // Token modifier bit flags
@@ -59,17 +60,18 @@ export enum TokenModifier {
   abstract = 1 << 4,
   deprecated = 1 << 5,
   modification = 1 << 6, // rand
+  mutable = 1 << 7, // PSS 3.1 `mutable` component data
 }
 
 export const TOKEN_TYPES = [
   'type', 'class', 'enum', 'enumMember', 'function',
   'variable', 'parameter', 'property', 'keyword',
-  'comment', 'decorator', 'namespace',
+  'comment', 'decorator', 'namespace', 'typeParameter',
 ];
 
 export const TOKEN_MODIFIERS = [
   'declaration', 'definition', 'readonly', 'static',
-  'abstract', 'deprecated', 'modification',
+  'abstract', 'deprecated', 'modification', 'mutable',
 ];
 
 /**
@@ -99,6 +101,36 @@ function emitTokensForNode(node: ScopeChild, tokens: SemanticToken[]): void {
   const line = loc.lineno - 1;
   const char = lspChar(loc);
   const name = getNodeName(node);
+
+  // Template parameters (`struct S<numeric N>`) name types inside the body.
+  if (node instanceof TypeScope && node.params) {
+    for (const param of node.params.params) {
+      const paramName = param.name?.id;
+      if (paramName) {
+        pushNameToken(tokens, param, paramName, TokenType.typeParameter, TokenModifier.declaration);
+      }
+    }
+  }
+
+  // Generic constraints are called like functions; their parameters are
+  // values, `const` ones read-only.
+  if (isGenericConstraint(node)) {
+    const gcName = node.name?.id;
+    if (gcName) {
+      let mods = TokenModifier.declaration | TokenModifier.definition;
+      if (node.is_static) mods |= TokenModifier.static;
+      pushNameToken(tokens, node, gcName, TokenType.function, mods);
+    }
+    for (const param of node.parameters) {
+      const paramName = param.name?.id;
+      if (paramName) {
+        let mods = TokenModifier.declaration;
+        if (param.is_const) mods |= TokenModifier.readonly;
+        pushNameToken(tokens, param, paramName, TokenType.parameter, mods);
+      }
+    }
+    return;
+  }
 
   // Type declarations
   if (node instanceof Action) {
@@ -171,6 +203,7 @@ function emitTokensForNode(node: ScopeChild, tokens: SemanticToken[]): void {
       if (node.attr & flags.FieldAttr.Rand) mods |= TokenModifier.modification;
       if (node.attr & flags.FieldAttr.Const) mods |= TokenModifier.readonly;
       if (node.attr & flags.FieldAttr.Static) mods |= TokenModifier.static;
+      if (node.attr & flags.FieldAttr.Mutable) mods |= TokenModifier.mutable;
       pushNameToken(tokens, node, name, TokenType.variable, mods);
     }
     // Type reference

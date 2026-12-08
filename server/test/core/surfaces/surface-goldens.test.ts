@@ -283,3 +283,42 @@ describe('surface goldens: generic constraints (PSS 3.1)', () => {
     ].join('\n\n')).toMatchFileSnapshot(golden('signature-generic-constraint'));
   });
 });
+
+describe('surface goldens: 3.1 qualifiers (PSS 3.1)', () => {
+  const src = [
+    'package p {',
+    '    struct S</*[num]*/numeric /*[tp]*/N> { }',
+    '    static constraint numeric plus1(numeric x) x + 1;',
+    '    component sub_c { }',
+    '    component C {',
+    '        /*[mut]*/mutable int /*[mf]*/total;',
+    '        /*[inst]*/instance ref sub_c /*[if]*/sub;',
+    '        static const int K = 3;',
+    '        action A {',
+    '            rand int x;',
+    '            constraint c { /*[soft]*/soft x < /*[ref]*/K; }',
+    '        }',
+    '    }',
+    '}',
+  ].join('\n');
+  const project = () => TestProject.fromFiles({ 'a.pss': src });
+
+  it('the file has no diagnostics', () => {
+    expect(renderDiagnostics(project().diagnostics('a.pss'))).toBe('(no diagnostics)');
+  });
+
+  // `mutable` fields carry the `mutable` modifier; template and
+  // generic-constraint parameters are coloured as such.
+  it('qualified fields, template parameters and generic constraints get semantic tokens', async () => {
+    const p = project();
+    await expect(renderSemanticTokens(p.text('a.pss'), p.semanticTokens('a.pss')))
+      .toMatchFileSnapshot(golden('tokens-31-qualifiers'));
+  });
+
+  it('hover explains each qualifier keyword and shows it on the field it qualifies', async () => {
+    const p = project();
+    await expect(['num', 'tp', 'mut', 'mf', 'inst', 'if', 'soft', 'ref']
+      .map(l => `[${l}] ${renderHover(p.hoverAt('a.pss', l))}`)
+      .join('\n\n')).toMatchFileSnapshot(golden('hover-31-qualifiers'));
+  });
+});
