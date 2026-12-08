@@ -23,10 +23,6 @@ import {
   Monitor,
   PackageScope,
   DataTypeUserDefined,
-  DataTypeBool,
-  DataTypeInt,
-  DataTypeString,
-  DataTypeFloat,
   TypeIdentifier,
   ActivityActionTypeTraversal,
   RootSymbolScope,
@@ -37,7 +33,10 @@ import { HoverResult } from '../types/HoverResult.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { SourceRange } from '../types/SourceRange.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
-import { findAnnotationAtPosition, findNodeAtPosition, getNodeName, getNodeSignature } from '../ast/ASTUtils.js';
+import {
+  findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, genericConstraintSignature,
+  getDataTypeName, getNodeName, getNodeSignature, isGenericConstraint,
+} from '../ast/ASTUtils.js';
 import { resolveTypeAtPosition, findSymbolScope } from '../ast/SymbolLookup.js';
 import { lspChar } from '../ast/SourceLoc.js';
 
@@ -71,6 +70,21 @@ export function getHover(
         }
       : undefined;
     return { contents, range };
+  }
+
+  // A call of a generic constraint: show the declaration it is linked to.
+  const ref = findExprIdAtPosition(ast, position);
+  if (ref && isGenericConstraint(ref.decl)) {
+    const contents = buildHoverContent(ref.decl, index, uri);
+    if (!contents) return undefined;
+    const loc = ref.location;
+    return {
+      contents,
+      range: {
+        start: { line: loc.lineno - 1, character: lspChar(loc) },
+        end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : ref.id.length) },
+      },
+    };
   }
 
   const node = findNodeAtPosition(ast, position);
@@ -136,6 +150,10 @@ function buildHoverContent(node: ScopeChild, index: WorkspaceIndex, uri: string)
 }
 
 function getSignatureLine(node: ScopeChild): string | null {
+  if (isGenericConstraint(node)) {
+    return genericConstraintSignature(node);
+  }
+
   if (node instanceof Action) {
     const abs = node.is_abstract ? 'abstract ' : '';
     const name = node.name?.id ?? '?';
@@ -288,21 +306,6 @@ function getFunctionSignature(proto: FunctionPrototype): string {
     return `${pType} ${pName}`;
   }).join(', ');
   return `function ${rtype} ${name}(${params})`;
-}
-
-function getDataTypeName(dt: unknown): string {
-  if (!dt) return 'void';
-  if (dt instanceof DataTypeBool) return 'bool';
-  if (dt instanceof DataTypeInt) {
-    const sign = dt.is_signed ? 'int' : 'bit';
-    return `${sign}`;
-  }
-  if (dt instanceof DataTypeString) return 'string';
-  if (dt instanceof DataTypeFloat) return dt.is_float64 ? 'float64' : 'float32';
-  if (dt instanceof DataTypeUserDefined) {
-    return dt.type_id?.elems.map(e => e.id?.id).join('::') ?? '?';
-  }
-  return '?';
 }
 
 function getTypeInfo(node: ScopeChild): string | null {

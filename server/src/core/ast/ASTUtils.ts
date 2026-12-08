@@ -15,6 +15,14 @@ import {
   flags,
   SymbolChildrenScope,
   Annotation,
+  GenericConstraintDeclBool,
+  GenericConstraintDeclValue,
+  GenericConstraintParam,
+  DataTypeBool,
+  DataTypeInt,
+  DataTypeString,
+  DataTypeFloat,
+  DataTypeUserDefined,
 } from './generated/index.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { lspChar } from './SourceLoc.js';
@@ -132,6 +140,9 @@ export function getNodeName(node: ScopeChild): string | null {
   if (node instanceof NamedScopeChild) {
     return node.name?.id ?? null;
   }
+  if (node instanceof GenericConstraintDeclBool || node instanceof GenericConstraintDeclValue) {
+    return node.name?.id ?? null;
+  }
   return null;
 }
 
@@ -231,4 +242,85 @@ export function findAnnotationAtPosition(root: Scope, pos: SourcePosition): Anno
   }
 
   return visit(root);
+}
+
+/** A data type as the user wrote it (`int`, `p::s`); `void` when absent. */
+export function getDataTypeName(dt: unknown): string {
+  if (!dt) return 'void';
+  if (dt instanceof DataTypeBool) return 'bool';
+  if (dt instanceof DataTypeInt) return dt.is_signed ? 'int' : 'bit';
+  if (dt instanceof DataTypeString) return 'string';
+  if (dt instanceof DataTypeFloat) return dt.is_float64 ? 'float64' : 'float32';
+  if (dt instanceof DataTypeUserDefined) {
+    return dt.type_id?.elems.map(e => e.id?.id).join('::') ?? '?';
+  }
+  return '?';
+}
+
+/** A PSS 3.1 generic constraint: `constraint c(int x) {...}` or `constraint int c(int x) x + 1;`. */
+export type GenericConstraint = GenericConstraintDeclBool | GenericConstraintDeclValue;
+
+export function isGenericConstraint(node: unknown): node is GenericConstraint {
+  return node instanceof GenericConstraintDeclBool || node instanceof GenericConstraintDeclValue;
+}
+
+/** One generic-constraint parameter: `const int lim`, `numeric x`. */
+export function genericConstraintParamLabel(p: GenericConstraintParam): string {
+  const type = p.is_numeric ? 'numeric' : getDataTypeName(p.type);
+  return `${p.is_const ? 'const ' : ''}${type} ${p.name?.id ?? '?'}`;
+}
+
+/**
+ * The declaration line of a generic constraint, without its body:
+ * `static constraint bool gt_zero(int v)`, `constraint numeric plus1(numeric x)`.
+ */
+export function genericConstraintSignature(node: GenericConstraint): string {
+  const stat = node.is_static ? 'static ' : '';
+  const ret = node instanceof GenericConstraintDeclValue
+    ? (node.is_return_numeric ? 'numeric' : getDataTypeName(node.return_type))
+    : 'bool';
+  const params = node.parameters.map(genericConstraintParamLabel).join(', ');
+  return `${stat}constraint ${ret} ${node.name?.id ?? '?'}(${params})`;
+}
+
+/**
+ * Find the identifier reference (`ExprId`) under the cursor, anywhere in the
+ * file's AST: inside constraint bodies, call arguments, expressions.
+ *
+ * pssparser links each reference to its declaration (`ExprId.decl`), so this
+ * is the way from a use site to what it names. Expressions have no common
+ * child list, so the walk is over object fields; `parent` and `decl` point
+ * back up or across the tree and are not followed.
+ */
+export function findExprIdAtPosition(root: Scope, pos: SourcePosition): ExprId | null {
+  const seen = new Set<object>();
+  let found: ExprId | null = null;
+
+  function hits(id: ExprId): boolean {
+    const loc = id.location;
+    if (!loc || loc.lineno - 1 !== pos.line) return false;
+    const start = lspChar(loc);
+    const end = start + (loc.extent > 0 ? loc.extent : id.id.length);
+    return pos.character >= start && pos.character <= end;
+  }
+
+  function visit(o: unknown): void {
+    if (found || !o || typeof o !== 'object' || seen.has(o)) return;
+    seen.add(o);
+    if (o instanceof ExprId) {
+      if (hits(o)) found = o;
+      return;
+    }
+    if (Array.isArray(o)) {
+      for (const e of o) visit(e);
+      return;
+    }
+    for (const [k, v] of Object.entries(o)) {
+      if (k === 'parent' || k === 'decl' || k === 'location' || k === 'endLocation') continue;
+      visit(v);
+    }
+  }
+
+  visit(root);
+  return found;
 }

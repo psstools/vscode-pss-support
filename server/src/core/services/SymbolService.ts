@@ -25,7 +25,7 @@ import {
 } from '../types/DocumentSymbol.js';
 import { SourceRange } from '../types/SourceRange.js';
 import { WorkspaceSymbol } from '../types/WorkspaceSymbol.js';
-import { getNodeName } from '../ast/ASTUtils.js';
+import { genericConstraintParamLabel, getNodeName, isGenericConstraint } from '../ast/ASTUtils.js';
 import { Location } from '../ast/generated/index.js';
 import { lspChar } from '../ast/SourceLoc.js';
 
@@ -60,6 +60,8 @@ function getSymbolKind(node: ScopeChild): SymbolKind | null {
   if (node instanceof FunctionDefinition) return SymbolKind.Function;
   if (node instanceof ActivityDecl) return SymbolKind.Activity;
   if (node instanceof ExecBlock) return SymbolKind.ExecBlock;
+  // A generic constraint is called like a function, so it is shown as one.
+  if (isGenericConstraint(node)) return SymbolKind.Function;
   return null;
 }
 
@@ -92,6 +94,9 @@ function nodeToSymbol(node: ScopeChild): DocumentSymbol | null {
   }
   if (node instanceof AnnotationDecl) {
     sym.detail = 'annotation';
+  }
+  if (isGenericConstraint(node)) {
+    sym.detail = `constraint(${node.parameters.map(genericConstraintParamLabel).join(', ')})`;
   }
   if (node instanceof Field) {
     const rand = (node.attr & flags.FieldAttr.Rand) ? 'rand ' : '';

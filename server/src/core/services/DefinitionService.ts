@@ -32,7 +32,7 @@ import {
 import { DefinitionResult } from '../types/DefinitionResult.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
-import { findAnnotationAtPosition, findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
+import { findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, getNodeName, isGenericConstraint } from '../ast/ASTUtils.js';
 import { declarationOf, findSymbolScope, resolveTypeAtPosition } from '../ast/SymbolLookup.js';
 import { lspChar } from '../ast/SourceLoc.js';
 
@@ -57,6 +57,22 @@ export function getDefinition(
   if (annotation?.type) {
     const res = resolveTypeIdentifierAtPosition(annotation.type, position, root, index);
     return res ? [res] : [];
+  }
+
+  // A call of a generic constraint goes to the declaration pssparser linked
+  // it to: the nearest one by name, so an override in a subtype wins.
+  const ref = findExprIdAtPosition(ast, position);
+  if (ref && isGenericConstraint(ref.decl)) {
+    const name = ref.decl.name?.location;
+    const loc = name && name.lineno >= 0 ? name : ref.decl.location;
+    const fileUri = loc.lineno >= 0 ? index.getUriForFileId(loc.fileid) : undefined;
+    return fileUri ? [{
+      uri: fileUri,
+      range: {
+        start: { line: loc.lineno - 1, character: lspChar(loc) },
+        end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : 1) },
+      },
+    }] : [];
   }
 
   const node = findNodeAtPosition(ast, position);

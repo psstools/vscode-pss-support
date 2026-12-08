@@ -14,6 +14,7 @@ import {
   renderCompletions,
   renderDefinitions,
   renderHover,
+  renderSignature,
 } from '../../helpers/Probes.js';
 
 /**
@@ -214,5 +215,71 @@ describe('surface goldens: annotations (PSS 3.1)', () => {
       .replace('/*[qual]*/', ''));
     await expect(renderCompletions(p.completionsAt('a.pss')))
       .toMatchFileSnapshot(golden('completions-annotation'));
+  });
+});
+
+describe('surface goldens: generic constraints (PSS 3.1)', () => {
+  const lib = [
+    'package p {',
+    '    /// v is positive',
+    '    static constraint gt_zero(int v) { v > 0; }',
+    '    static constraint numeric plus1(numeric x) x + 1;',
+    '    struct s {',
+    '        rand int x;',
+    '        constraint lim_lt(int lim, const int hi) { x < lim; }',
+    '        constraint c { /*[call]*/lim_lt(20, /*[arg]*/3); p::/*[qual]*/gt_zero(x); }',
+    '    }',
+    '    struct t : s {',
+    '        constraint lim_lt(int lim, const int hi) { x <= lim; }',
+    '        constraint d { /*[shadow]*/lim_lt(5, 1); }',
+    '    }',
+    '}',
+  ].join('\n');
+  const user = [
+    'package q {',
+    '    import p::*;',
+    '    struct u {',
+    '        rand int y;',
+    '        constraint e { /*[other]*/gt_zero(/*[oarg]*/y); }',
+    '    }',
+    '}',
+  ].join('\n');
+  const project = () => TestProject.fromFiles({ 'a.pss': lib, 'b.pss': user });
+
+  it('the files have no diagnostics', () => {
+    const p = project();
+    expect(renderDiagnostics(p.diagnostics('a.pss'))).toBe('(no diagnostics)');
+    expect(renderDiagnostics(p.diagnostics('b.pss'))).toBe('(no diagnostics)');
+  });
+
+  it('generic constraints appear in the outline as callables with their parameters', async () => {
+    await expect(renderDocumentSymbols(project().documentSymbols('a.pss')))
+      .toMatchFileSnapshot(golden('outline-generic-constraints'));
+  });
+
+  // `shadow` calls lim_lt in t, which overrides s's: it must go to t's.
+  it('a call goes to the constraint it names, through packages, files and overrides', async () => {
+    const p = project();
+    const at = (file: string, label: string) =>
+      `${label}: ${renderDefinitions(p.definitionAt(file, label), namer(p))}`;
+    await expect([
+      at('a.pss', 'call'), at('a.pss', 'qual'), at('a.pss', 'shadow'), at('b.pss', 'other'),
+    ].join('\n')).toMatchFileSnapshot(golden('definition-generic-constraint'));
+  });
+
+  it('hover over a call shows the constraint declaration and its doc comment', async () => {
+    const p = project();
+    await expect([renderHover(p.hoverAt('a.pss', 'call')), renderHover(p.hoverAt('a.pss', 'qual'))].join('\n\n'))
+      .toMatchFileSnapshot(golden('hover-generic-constraint'));
+  });
+
+  it('signature help inside a call marks the argument under the cursor', async () => {
+    const p = project();
+    const inFirst = TestProject.fromFiles({ 'a.pss': lib.replace('lim_lt(20, ', 'lim_lt(2|0, ').replace(/\/\*\[\w+\]\*\//g, '') });
+    await expect([
+      renderSignature(p.signatureAt('a.pss', 'arg')),
+      renderSignature(inFirst.signatureAt('a.pss')),
+      renderSignature(p.signatureAt('b.pss', 'oarg')),
+    ].join('\n\n')).toMatchFileSnapshot(golden('signature-generic-constraint'));
   });
 });

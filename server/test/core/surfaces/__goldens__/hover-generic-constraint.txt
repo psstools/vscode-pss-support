@@ -1,0 +1,13 @@
+@8:24
+---
+```pss
+constraint bool lim_lt(int lim, const int hi)
+```
+
+@8:42
+---
+```pss
+static constraint bool gt_zero(int v)
+```
+
+v is positive

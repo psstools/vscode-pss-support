@@ -9,6 +9,7 @@ import { InlayHint } from '../../src/core/services/InlayHintService.js';
 import { CodeLensItem } from '../../src/core/services/CodeLensService.js';
 import { CodeAction } from '../../src/core/services/CodeActionService.js';
 import { DefinitionResult } from '../../src/core/types/DefinitionResult.js';
+import { SignatureResult } from '../../src/core/services/SignatureService.js';
 
 /**
  * Probes: render each user-facing surface as reviewable text.
@@ -215,4 +216,13 @@ export function renderHover(hover: { contents: string; range?: { start: { line: 
     ? `@${hover.range.start.line + 1}:${hover.range.start.character + 1}`
     : '@(no range)';
   return `${at}\n---\n${hover.contents}`;
+}
+
+/** Signature help: the label, then each parameter, the active one marked `>`. */
+export function renderSignature(sig: SignatureResult | undefined | null): string {
+  if (!sig) return '(no signature help)';
+  const lines = [sig.label];
+  sig.parameters.forEach((p, i) => lines.push(`${i === sig.activeParameter ? '>' : ' '} ${p.label}`));
+  if (sig.documentation) lines.push('---', sig.documentation);
+  return lines.join('\n');
 }
