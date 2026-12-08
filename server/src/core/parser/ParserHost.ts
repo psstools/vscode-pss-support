@@ -34,3 +34,28 @@ export function newParser(): Parser {
   // of why -- so it is enabled here rather than at any single call site.
   return new Parser(new wasm.ParserSession(), { collectDocstrings: true });
 }
+
+/** One file of the standard library compiled into the parser. */
+export interface CoreLibraryFile {
+  name: string;
+  text: string;
+}
+
+let coreLibrary: CoreLibraryFile[] | undefined;
+
+/**
+ * The standard library files the parser loads on its own (`std_pkg.pss`,
+ * `addr_reg_pkg.pss`, ...). Empty with a core too old to list them.
+ */
+export function coreLibraryFiles(): readonly CoreLibraryFile[] {
+  if (coreLibrary === undefined) {
+    const session = new wasm.ParserSession();
+    try {
+      const json = session.coreLibrarySourcesJson?.();
+      coreLibrary = json ? (JSON.parse(json) as CoreLibraryFile[]).map(f => ({ name: f.name, text: f.text })) : [];
+    } finally {
+      session.delete();
+    }
+  }
+  return coreLibrary;
+}

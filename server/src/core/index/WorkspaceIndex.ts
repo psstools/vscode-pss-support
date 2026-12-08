@@ -15,6 +15,7 @@ import { Diagnostic, DiagnosticSeverity } from '../types/Diagnostic.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { newParser } from '../parser/ParserHost.js';
 import { markerToDiagnostic } from '../parser/MarkerDiagnostics.js';
+import { coreLibraryCopyOf } from '../parser/CoreLibraryCopy.js';
 import { FileState } from './FileState.js';
 import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
 import { lspChar } from '../ast/SourceLoc.js';
@@ -283,8 +284,17 @@ export class WorkspaceIndex {
     // which of two clashing declarations wins, and how `compile if`/`has`
     // resolve, follows link order, and must not change with the editor's tabs.
     const ordered = [...this.fileStates].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const stdlibCopies = new Map<string, string>();
     for (const [uri, state] of ordered) {
       const text = state.text ?? '';
+      // A copy of a standard library file stays out of the link; the parser's
+      // own library is the one checked against (CoreLibraryCopy.ts).
+      const copyOf = coreLibraryCopyOf(uri, text);
+      if (copyOf !== undefined) {
+        stdlibCopies.set(uri, copyOf);
+        state.ast = null;
+        continue;
+      }
       try {
         this.parser.parseSources([{ name: uri, content: text }]);
         state.lastGoodText = text;
@@ -365,6 +375,16 @@ export class WorkspaceIndex {
       const state = this.fileStates.get(uri);
       if (!state) continue;
       state.syntaxDiagnostics.push(markerToDiagnostic(marker));
+    }
+
+    for (const [uri, copyOf] of stdlibCopies) {
+      this.fileStates.get(uri)?.syntaxDiagnostics.push({
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+        severity: DiagnosticSeverity.Information,
+        code: 'stdlib-copy',
+        source: 'pss',
+        message: `Copy of the standard library file ${copyOf}: not checked or linked; the built-in ${copyOf} is used instead`,
+      });
     }
 
     // A file that failed to parse and produced no marker would otherwise look

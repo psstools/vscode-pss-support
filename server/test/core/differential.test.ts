@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import { pathToUri } from '../../src/core/io/UriUtils.js';
 import { DiagnosticSeverity } from '../../src/core/types/Diagnostic.js';
 import { newParser } from '../../src/core/parser/ParserHost.js';
+import { coreLibraryCopyOf } from '../../src/core/parser/CoreLibraryCopy.js';
 import { markerToDiagnostic } from '../../src/core/parser/MarkerDiagnostics.js';
 import { makeIndex } from '../helpers/Indexes.js';
 
@@ -144,13 +145,19 @@ function corpusBuckets(): Map<string, string[]> {
 const markerKey = (file: string, m: Marker) =>
   `${file.slice(CORPUS_DIR.length + 1)}:${m.line}:${m.column}: ${m.severity}`;
 
-/** The parser's own markers for a workspace: no server code involved. */
+/**
+ * The parser's own markers for a workspace: no server code involved, except
+ * the server's policy of leaving stdlib copies out of the link
+ * (CoreLibraryCopy.ts), which a bare parser has no way to know about.
+ */
 function headlessMarkers(files: string[]): string[] {
   const parser = newParser();
   try {
     for (const file of files) {
+      const content = readFileSync(file, 'utf8');
+      if (coreLibraryCopyOf(pathToUri(file), content) !== undefined) continue;
       try {
-        parser.parseSources([{ name: pathToUri(file), content: readFileSync(file, 'utf8') }]);
+        parser.parseSources([{ name: pathToUri(file), content }]);
       } catch { /* reported through markers */ }
     }
     try { parser.link(); } catch { /* reported through markers */ }
@@ -190,6 +197,13 @@ function indexMarkers(files: string[]): string[] {
  * a diagnostic one side has and the other lacks; `+` the server only.
  */
 const KNOWN_DIFFERENCES: Record<string, string[]> = {
+  // The server says why each stdlib copy is not checked.
+  stdlib: [
+    '+ stdlib/addr_reg_pkg.pss:1:1: info',
+    '+ stdlib/executor_pkg.pss:1:1: info',
+    '+ stdlib/std_pkg.pss:1:1: info',
+    '+ stdlib/sync_pkg.pss:1:1: info',
+  ],
 };
 
 describe('differential vs headless WASM parser on the corpus', () => {

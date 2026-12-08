@@ -181,16 +181,44 @@ describe('no spurious duplicates', () => {
     expectClean(TestProject.fromFiles({ 'a.pss': guardedQualified, 'b.pss': def }));
   });
 
-  // Policy (plan 2b item 10, decided in Step 3): a copy of a stdlib package in
-  // the workspace must not collide with the built-in one.
-  it.fails('10. a workspace copy of std_pkg next to the built-in one', () => {
-    expectClean(TestProject.fromFiles({
-      'std_pkg.pss': [
-        'package std_pkg {',
-        '  enum endianness_e { LITTLE_ENDIAN, BIG_ENDIAN }',
-        '}',
-      ].join('\n'),
-    }));
+  // Policy (plan 2b item 10): the parser always loads its own stdlib, so a
+  // workspace copy of a stdlib file stays out of the link (CoreLibraryCopy.ts).
+  describe('10. a workspace copy of the stdlib', () => {
+    const copy = [
+      'package std_pkg {',
+      '  enum endianness_e { LITTLE_ENDIAN, BIG_ENDIAN }',
+      '}',
+    ].join('\n');
+
+    it('does not collide with the built-in one', () => {
+      expectClean(TestProject.fromFiles({ 'std_pkg.pss': copy }));
+    });
+
+    it('says why it is not checked, and the built-in types still resolve', () => {
+      const project = TestProject.fromFiles({
+        'lib/std_pkg.pss': copy,
+        'top.pss': 'import std_pkg::*;\ncomponent pss_top { endianness_e e; }\n',
+      });
+      expectClean(project);
+      expect(project.diagnostics('lib/std_pkg.pss').map((d) => d.code)).toEqual(['stdlib-copy']);
+    });
+
+    it('a user extension of std_pkg under another name is still linked', () => {
+      const project = TestProject.fromFiles({
+        'my_ext.pss': 'package std_pkg { struct my_s { rand int a; } }',
+        'top.pss': 'component pss_top { std_pkg::my_s s; }',
+      });
+      expectClean(project);
+      expect(project.diagnostics('my_ext.pss')).toEqual([]);
+    });
+
+    it('a file named std_pkg.pss that declares anything else is still linked', () => {
+      const project = TestProject.fromFiles({
+        'std_pkg.pss': 'package std_pkg { struct my_s { } }\ncomponent pss_top { std_pkg::my_s s; }\n',
+      });
+      expectClean(project);
+      expect(project.diagnostics('std_pkg.pss')).toEqual([]);
+    });
   });
 
   describe('positive controls', () => {
