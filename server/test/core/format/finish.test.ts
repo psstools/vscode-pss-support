@@ -1,8 +1,7 @@
-// Ported from tests/test_finish.py. pssfmt's `format_source` (the rule pipeline) and `Style` are not
-// ported yet, so tests that went through `format_source` are adapted to call `finish` directly, or to
-// format with the null formatter followed by `finish` -- the null-rule-set pipeline. Skipped (4):
-// the three TestWhatTheTailWasDoing symptoms (they are about the rule layer's output) and
-// test_a_crlf_comment_run_does_not_crash_the_rule_layer (the crash it guards is in the rule layer).
+// Ported from tests/test_finish.py. Tests that went through `format_source` before it was ported
+// are adapted to call `finish` directly, or to format with the null formatter followed by `finish`
+// -- the null-rule-set pipeline. The three TestWhatTheTailWasDoing symptoms and
+// test_a_crlf_comment_run_does_not_crash_the_rule_layer go through `formatSource` as in pssfmt.
 import { describe, it, expect } from 'vitest';
 
 import { tokenize, type CstApi } from '../../../src/core/format/Cst.js';
@@ -15,6 +14,8 @@ import {
   type LineEnding,
 } from '../../../src/core/format/Finish.js';
 import { formatNull } from '../../../src/core/format/Null.js';
+import { DEFAULT_STYLE, LineEnding as StyleLineEnding } from '../../../src/core/format/Style.js';
+import { formatSource } from '../../../src/core/format/rules/index.js';
 import { formatSafely, verify } from '../../../src/core/format/Verify.js';
 import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
 
@@ -26,7 +27,6 @@ const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_P
 
 const CRLF = '\r\n';
 const LF = '\n';
-const RULE_LAYER = 'needs format_source (the rule layer), not ported yet';
 
 const opts = (o: Partial<FinishOptions> = {}): FinishOptions => ({ ...DEFAULT_FINISH_OPTIONS, ...o });
 
@@ -42,10 +42,23 @@ const nullThenFinish =
   (src: string): string =>
     finish(formatNull(api, src).text, o, src);
 
-describe('finish: what the tail was doing', () => {
-  it.skip(`a CRLF file does not come back with two kinds of line ending (${RULE_LAYER})`, () => {});
-  it.skip(`the last line has no trailing whitespace either (${RULE_LAYER})`, () => {});
-  it.skip(`trailing blank lines do not survive (${RULE_LAYER})`, () => {});
+suite(title('finish: what the tail was doing'), () => {
+  // The engine emits LF for every line it composes and the copied tail kept its CRLF.
+  it('a CRLF file does not come back with two kinds of line ending', () => {
+    const out = formatSource(api, `component a {${CRLF}    int x;${CRLF}}${CRLF}`);
+    expect(linesEndConsistently(out), JSON.stringify(out)).toBe(true);
+    expect(out.endsWith(CRLF)).toBe(true);
+  });
+
+  // The engine strips trailing whitespace from every line it renders, and the tail was not rendered.
+  it('the last line has no trailing whitespace either', () => {
+    expect(formatSource(api, 'component a {\n}   \n')).toBe('component a {}\n');
+  });
+
+  // Blank-line clamping happens in the trivia map, which the tail bypasses.
+  it('trailing blank lines do not survive', () => {
+    expect(formatSource(api, 'component a {\n}\n\n\n\n\n\n')).toBe('component a {}\n');
+  });
 });
 
 describe('finish: line endings', () => {
@@ -90,7 +103,19 @@ describe('finish: line endings', () => {
     expect(out).toBe('a\r\nb\r\n');
   });
 
-  it.skip(`a CRLF comment run does not crash the rule layer (${RULE_LAYER})`, () => {});
+  // A `//` run re-indented by splitting on LF leaves a CR on every line, which `Text` rejects --
+  // so the rule layer must see normalised input.
+  it.each([StyleLineEnding.AUTO, StyleLineEnding.LF, StyleLineEnding.CRLF])(
+    'a CRLF comment run does not crash the rule layer: %s',
+    (ending) => {
+      const src = `component a {${CRLF}    // one${CRLF}    // two${CRLF}    int x;${CRLF}}${CRLF}`;
+      const style = DEFAULT_STYLE.evolve({ lineEnding: ending });
+      const result = formatSafely(api, src, (s) => formatSource(api, s, { style }));
+      expect(result.ok, result.diagnostic()).toBe(true);
+      expect(result.error).toBeNull();
+      expect(linesEndConsistently(result.text)).toBe(true);
+    },
+  );
 
   // A bare `\r` is likelier a stray byte in a literal than a terminator.
   it('a lone CR is not treated as a line ending', () => {

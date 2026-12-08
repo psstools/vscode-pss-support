@@ -1,4 +1,4 @@
-// Not ported (need format_source/verify/format_safely, not yet ported): test_hatches.py TestOffAndOn, TestBlankLinesInsideARegion, TestTheOneThingThatIsNotByteExact, TestIgnore, TestTheUglyCases and the prose end-to-end test (23); test_verbatim.py all but the parse check and 4 verbatim_lines checks adapted to run on unformatted input (13).
+// The end-to-end half of test_hatches.py (TestOffAndOn, TestBlankLinesInsideARegion, TestTheOneThingThatIsNotByteExact, TestIgnore, TestTheUglyCases and the prose test) is in rules/hatches.test.ts. Not ported: test_verbatim.py all but the parse check and 4 verbatim_lines checks adapted to run on unformatted input (13).
 import { describe, it, expect } from 'vitest';
 
 import { parse, tokenize, type CstApi } from '../../../src/core/format/Cst.js';
