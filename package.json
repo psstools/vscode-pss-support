@@ -132,6 +132,7 @@
         "@typescript-eslint/parser": "^7.0.0",
         "@vscode/vsce": "^3.9.2",
         "eslint": "^8.56.0",
+        "js-yaml": "^4.3.3",
         "typescript": "^5.4.0",
         "vitest": "^2.1.9",
         "vscode-tmgrammar-test": "^0.1.3"
