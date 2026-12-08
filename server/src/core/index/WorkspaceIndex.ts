@@ -15,7 +15,7 @@ import type { Marker } from '@psstools/pssparser';
 import { Diagnostic, DiagnosticSeverity } from '../types/Diagnostic.js';
 import { SourcePosition } from '../types/SourcePosition.js';
 import { newParser } from '../parser/ParserHost.js';
-import { DEPRECATION_RULES, markerToDiagnostic } from '../parser/MarkerDiagnostics.js';
+import { DEPRECATION_RULES, MarkerDoc, markerDocs, markerToDiagnostic } from '../parser/MarkerDiagnostics.js';
 import { coreLibraryCopyOf } from '../parser/CoreLibraryCopy.js';
 import { FileState } from './FileState.js';
 import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
@@ -37,6 +37,8 @@ const LAST_GOOD_SUFFIX = '#last-good';
 export class WorkspaceIndex {
   private fileStates = new Map<string, FileState>();
   private parser = newParser();
+  /** Documentation link and LRM sections per marker id; read once, the catalogue does not change. */
+  private docs?: ReadonlyMap<string, MarkerDoc>;
   private uriToFileId = new Map<string, number>();
   private fileIdToUri = new Map<number, string>();
 
@@ -88,6 +90,11 @@ export class WorkspaceIndex {
    */
   public dispose(): void {
     this.parser.dispose();
+  }
+
+  private markerDocs(): ReadonlyMap<string, MarkerDoc> {
+    this.docs ??= markerDocs(this.parser.catalog());
+    return this.docs;
   }
 
   /** Remove a file from the index. */
@@ -386,7 +393,7 @@ export class WorkspaceIndex {
       if (uri === undefined) continue;
       const state = this.fileStates.get(uri);
       if (!state) continue;
-      state.syntaxDiagnostics.push(markerToDiagnostic(marker));
+      state.syntaxDiagnostics.push(markerToDiagnostic(marker, this.markerDocs()));
     }
 
     for (const [uri, copyOf] of stdlibCopies) {

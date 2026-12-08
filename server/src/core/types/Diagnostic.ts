@@ -23,6 +23,8 @@ export interface Diagnostic {
   fileId?: number;
   relatedInformation?: DiagnosticRelatedInformation[];
   tags?: DiagnosticTag[];
+  /** The documentation page for `code` (LSP `codeDescription.href`). */
+  codeDescription?: { href: string };
 }
 
 export interface DiagnosticRelatedInformation {

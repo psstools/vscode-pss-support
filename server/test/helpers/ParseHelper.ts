@@ -87,7 +87,7 @@ export function parseSources(sources: string[] | Record<string, string>): Parsed
 
     // The AST survives dispose() -- it is plain JavaScript, not a view over
     // WASM memory -- so the caller keeps everything returned here.
-    const diagnostics = parser.markers.map(markerToDiagnostic);
+    const diagnostics = parser.markers.map(m => markerToDiagnostic(m));
     const syntaxDiagnostics = diagnostics.slice(0, syntaxCount);
     const linkDiagnostics = diagnostics.slice(syntaxCount);
 

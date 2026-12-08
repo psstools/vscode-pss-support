@@ -6,6 +6,7 @@ import {
 } from 'vscode-languageserver/node.js';
 import { DocumentSymbol, SymbolKind } from '../core/types/DocumentSymbol.js';
 import { Diagnostic, DiagnosticSeverity } from '../core/types/Diagnostic.js';
+import { ClientSupport, FULL_SUPPORT } from './ClientSupport.js';
 
 export function convertSymbolKind(kind: SymbolKind): LspSymbolKind {
   switch (kind) {
@@ -53,13 +54,16 @@ export function convertSeverity(sev: DiagnosticSeverity): LspDiagnosticSeverity 
   }
 }
 
-export function convertDiagnostic(diag: Diagnostic): LspDiagnostic {
+/** Tags and the documentation link go only to a client that declared it takes them. */
+export function convertDiagnostic(diag: Diagnostic, support: ClientSupport = FULL_SUPPORT): LspDiagnostic {
+  const tags = diag.tags?.filter(t => support.diagnosticTags.includes(t));
   return {
     range: diag.range,
     severity: convertSeverity(diag.severity),
     code: diag.code,
     source: diag.source ?? 'pss',
     message: diag.message,
-    ...(diag.tags ? { tags: diag.tags } : {}),
+    ...(tags?.length ? { tags } : {}),
+    ...(diag.codeDescription && support.diagnosticCodeDescription ? { codeDescription: diag.codeDescription } : {}),
   };
 }

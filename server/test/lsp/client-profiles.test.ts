@@ -20,6 +20,9 @@ import {
   InitializeRequest,
   InitializedNotification,
   ReferencesRequest,
+  SemanticTokensRequest,
+  SignatureHelp,
+  SignatureHelpRequest,
   ShutdownRequest,
   WorkspaceSymbolRequest,
 } from 'vscode-languageserver-protocol/node.js';
@@ -80,6 +83,28 @@ const TOP_TEXT = [
   '',
 ].join('\n');
 
+/** PSS 3.1 surfaces: an annotation, `mutable`, a generic constraint, an initializer, a deprecation. */
+const NEW31_TEXT = [
+  'package q {',
+  '    annotation note_c { string text; }',
+  '    @note_c {.text = "x"}',
+  '    component c31 {',
+  '        mutable int level;',
+  '        action A {',
+  '            rand int x;',
+  '            constraint lim(int v) { x < v; }',
+  '            constraint c { lim(3); }',
+  '            dynamic constraint dc { x > 0; }',
+  '        }',
+  '        action B {',
+  '            A a1 { .x = 1 };',
+  '            activity { a1; }',
+  '        }',
+  '    }',
+  '}',
+  '',
+].join('\n');
+
 /** The original 18 kinds: what a client that sends no valueSet supports. */
 const BASE_KINDS = Array.from({ length: 18 }, (_, i) => i + 1);
 
@@ -90,6 +115,7 @@ beforeAll(() => {
   dir = realpathSync(mkdtempSync(join(tmpdir(), 'pss-profiles-')));
   writeFileSync(join(dir, 'pkg.pss'), PKG_TEXT);
   writeFileSync(join(dir, 'top.pss'), TOP_TEXT);
+  writeFileSync(join(dir, 'new31.pss'), NEW31_TEXT);
 });
 
 afterAll(() => {
@@ -122,6 +148,13 @@ interface Observed {
   positionEncoding?: string;
   codeLensProvider: boolean;
   codeLenses: unknown[];
+  /** The last diagnostics published for new31.pss. */
+  new31Diagnostics: Diagnostic[];
+  /** Labels offered after `@` and after `.` in an action initializer. */
+  annotationCompletions: string[];
+  initializerCompletions: string[];
+  signatures: SignatureHelp[];
+  semanticTokens: number[][];
 }
 
 async function scenario(s: TestServer, params: InitializeParams): Promise<Observed> {
@@ -165,6 +198,33 @@ async function scenario(s: TestServer, params: InitializeParams): Promise<Observ
   // pkg.pss: data_s is referenced from top.pss, so VS Code gets a lens there.
   const codeLenses = await s.client.sendRequest(CodeLensRequest.type, pkg) ?? [];
 
+  // PSS 3.1 surfaces, each asked for only when the client advertises it.
+  const newUri = pathToUri(join(dir, 'new31.pss'));
+  await openDoc(s, newUri, NEW31_TEXT);
+  const n31 = { textDocument: { uri: newUri } };
+  const td = params.capabilities.textDocument ?? {};
+  const mutableHover = await s.client.sendRequest(HoverRequest.type, { ...n31, position: { line: 4, character: 10 } });
+  if (mutableHover) hovers.push(mutableHover);
+  const labelsAt = async (line: number, character: number) => {
+    const list = await s.client.sendRequest(CompletionRequest.type, { ...n31, position: { line, character } });
+    const items = Array.isArray(list) ? list : (list as CompletionList | null)?.items ?? [];
+    completions.push(...items);
+    return items.map(i => i.label);
+  };
+  const annotationCompletions = await labelsAt(2, 5);        // after `@`
+  const initializerCompletions = await labelsAt(12, 20);     // after `{ .`
+  const signatures: SignatureHelp[] = [];
+  if (td.signatureHelp) {
+    const help = await s.client.sendRequest(SignatureHelpRequest.type, { ...n31, position: { line: 8, character: 31 } });
+    if (help) signatures.push(help);
+  }
+  const semanticTokens: number[][] = [];
+  if (td.semanticTokens) {
+    const tokens = await s.client.sendRequest(SemanticTokensRequest.type, n31);
+    if (tokens) semanticTokens.push(tokens.data);
+  }
+  documentSymbols.push(...(await s.client.sendRequest(DocumentSymbolRequest.type, n31) ?? []));
+
   await settle(s);
   await s.client.sendRequest(ShutdownRequest.type);
 
@@ -179,6 +239,11 @@ async function scenario(s: TestServer, params: InitializeParams): Promise<Observ
     positionEncoding: init.capabilities.positionEncoding,
     codeLensProvider: init.capabilities.codeLensProvider !== undefined,
     codeLenses,
+    new31Diagnostics: s.diagnostics.filter(d => d.uri === newUri).at(-1)?.diagnostics ?? [],
+    annotationCompletions,
+    initializerCompletions,
+    signatures,
+    semanticTokens,
   };
 }
 
@@ -256,6 +321,20 @@ function violations(params: InitializeParams, seen: Observed): string[] {
     check(c.textEdit === undefined || !('insert' in c.textEdit) || ci?.insertReplaceSupport === true, 'insert/replace edit');
   }
 
+  const sigFormats: string[] = td.signatureHelp?.signatureInformation?.documentationFormat ?? ['plaintext'];
+  for (const h of seen.signatures) {
+    const docs = h.signatures.flatMap(sig => [sig.documentation, ...(sig.parameters ?? []).map(p => p.documentation)]);
+    for (const doc of docs) {
+      const kind = typeof doc === 'object' ? doc.kind : undefined;
+      check(kind === undefined || sigFormats.includes(kind), `signature documentation in ${kind}`);
+    }
+    check(h.activeParameter === undefined || td.signatureHelp?.signatureInformation?.activeParameterSupport === true
+      || h.activeParameter === 0, 'activeParameter beyond the first');
+  }
+  check(seen.signatures.length === 0 || td.signatureHelp !== undefined, 'signature help for a client without it');
+  check(seen.semanticTokens.length === 0 || td.semanticTokens !== undefined, 'semantic tokens for a client without them');
+  for (const data of seen.semanticTokens) check(data.length % 5 === 0, 'semantic token data not in fives');
+
   for (const d of seen.definitions) {
     check(!('targetUri' in (d as object)) || td.definition?.linkSupport === true, 'LocationLink definition');
   }
@@ -291,6 +370,16 @@ describe('client-profile matrix', () => {
       expect(seen.documentSymbols.length).toBeGreaterThan(0);
       expect(seen.definitions.length).toBe(1);
 
+      // PSS 3.1: no false errors, the deprecation is reported, the new surfaces answer.
+      const td = profile.params.capabilities.textDocument ?? {};
+      expect(seen.new31Diagnostics.map(d => d.code)).toEqual(['LINT603']);
+      expect(seen.annotationCompletions).toContain('note_c');
+      expect(seen.initializerCompletions).toContain('x');
+      expect(seen.hovers.some(h => JSON.stringify(h.contents).includes('LRM 9.1.6'))).toBe(true);
+      expect(seen.signatures.length).toBe(td.signatureHelp ? 1 : 0);
+      expect(seen.semanticTokens.length).toBe(td.semanticTokens ? 1 : 0);
+      for (const data of seen.semanticTokens) expect(data.length).toBeGreaterThan(0);
+
       // Watching files: registered exactly when the client can take it.
       const registered = seen.messages.some(m => m.method === 'client/registerCapability');
       expect(registered).toBe(profile.params.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration === true);
@@ -307,5 +396,23 @@ describe('client-profile matrix', () => {
     expect(seen.documentSymbols.some(s => (s as { selectionRange?: unknown }).selectionRange !== undefined)).toBe(true);
     expect(seen.completions.some(c => c.kind !== undefined && c.kind > 18)).toBe(true);
     expect(seen.codeLenses.length).toBeGreaterThan(0);
+    // The deprecation is struck through and links its documentation.
+    const [deprecated] = seen.new31Diagnostics;
+    expect(deprecated.tags).toEqual([2]);
+    expect(deprecated.codeDescription?.href).toMatch(/lint-rules\.html#lint603$/);
+    expect(deprecated.message).toContain('(LRM 7.9.2.4, 13.1.1)');
+    expect(seen.signatures[0].signatures[0].label).toContain('lim');
+  });
+
+  // A client that leaves out tag and link support gets neither.
+  it('sends the minimal client no diagnostic tags or documentation links', async () => {
+    const profile = load(profiles.find(p => p.file === 'minimal.json')!.text);
+    server = startTestServer();
+    const seen = await scenario(server, profile.params);
+
+    const [deprecated] = seen.new31Diagnostics;
+    expect(deprecated.code).toBe('LINT603');
+    expect(deprecated.tags).toBeUndefined();
+    expect(deprecated.codeDescription).toBeUndefined();
   });
 });

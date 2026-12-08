@@ -459,6 +459,19 @@ describe('surface goldens: deprecations (PSS 3.1)', () => {
       .toMatchFileSnapshot(golden('diagnostics-31-deprecations'));
   });
 
+  // The catalogue gives each id a documentation page and, for LINT603, the
+  // LRM sections its messages do not cite themselves.
+  it('deprecations link their documentation and cite the LRM', () => {
+    const diags = TestProject.fromFiles({ 'a.pss': src }).diagnostics('a.pss');
+    for (const d of diags) {
+      expect(d.codeDescription?.href).toBe(`https://psstools.github.io/pssparser/lint-rules.html#${d.code!.toLowerCase()}`);
+    }
+    const lint603 = diags.filter(d => d.code === 'LINT603');
+    expect(lint603.every(d => d.message.endsWith('(LRM 7.9.2.4, 13.1.1)'))).toBe(true);
+    // LINT602 cites its section already and is left as it is.
+    expect(diags.find(d => d.code === 'LINT602')!.message).not.toContain('LRM');
+  });
+
   // The pssparser lint gate would skip every rule while any file has an
   // error; deprecations are reported regardless.
   it('an error in another file does not hide them', () => {

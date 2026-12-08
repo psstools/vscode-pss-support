@@ -8,7 +8,7 @@
  * before it starts, which some clients render as a whole-line squiggle and
  * others drop silently.
  */
-import { Marker, MarkerSeverity } from '@psstools/pssparser';
+import { Catalog, Marker, MarkerSeverity } from '@psstools/pssparser';
 
 import { Diagnostic, DiagnosticSeverity, DiagnosticTag } from '../types/Diagnostic.js';
 
@@ -58,7 +58,28 @@ export const DEPRECATION_RULES = ['LINT603'];
 
 const UNDEFINED_TYPE = /^unknown (type|identifier) '/;
 
-export function markerToDiagnostic(marker: Marker): Diagnostic {
+/** What the catalogue says about one marker id, for the diagnostic built from it. */
+export interface MarkerDoc {
+  docUrl?: string;
+  /** PSS 3.1 LRM sections, e.g. `13.1.1`. */
+  lrm: readonly string[];
+}
+
+/** The catalogue's documentation link and LRM sections, by marker id. */
+export function markerDocs(catalog: Catalog): ReadonlyMap<string, MarkerDoc> {
+  return new Map(catalog.markers.map(m => [m.id, { docUrl: m.doc_url || undefined, lrm: m.lrm }]));
+}
+
+/**
+ * The message, citing the LRM sections the catalogue gives for its marker when
+ * the message cites none of them (LINT602 does, LINT603 does not).
+ */
+function withLrm(message: string, lrm: readonly string[]): string {
+  if (lrm.length === 0 || lrm.some(section => message.includes(section))) return message;
+  return `${message} (LRM ${lrm.join(', ')})`;
+}
+
+export function markerToDiagnostic(marker: Marker, docs?: ReadonlyMap<string, MarkerDoc>): Diagnostic {
   const line = Math.max(0, marker.line - 1);
   const character = Math.max(0, marker.col - 1);
   // "Unknown extent" becomes a one-character span, which is what a caret
@@ -83,6 +104,12 @@ export function markerToDiagnostic(marker: Marker): Diagnostic {
 
   if (diagnostic.code !== undefined && DEPRECATION_CODES.has(diagnostic.code)) {
     diagnostic.tags = [DiagnosticTag.Deprecated];
+  }
+
+  const doc = diagnostic.code !== undefined ? docs?.get(diagnostic.code) : undefined;
+  if (doc) {
+    diagnostic.message = withLrm(diagnostic.message, doc.lrm);
+    if (doc.docUrl) diagnostic.codeDescription = { href: doc.docUrl };
   }
 
   if (marker.related.length > 0) {

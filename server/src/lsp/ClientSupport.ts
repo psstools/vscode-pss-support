@@ -19,6 +19,10 @@ export interface ClientSupport {
   hoverMarkdown: boolean;
   /** textDocument/documentSymbol may return a DocumentSymbol tree. */
   hierarchicalSymbols: boolean;
+  /** Diagnostic tags (Unnecessary 1, Deprecated 2) the client takes; none by default. */
+  diagnosticTags: readonly number[];
+  /** A diagnostic may carry `codeDescription`, a link to its documentation. */
+  diagnosticCodeDescription: boolean;
   completionKind(kind: CompletionItemKind): CompletionItemKind;
   documentSymbolKind(kind: SymbolKind): SymbolKind;
   workspaceSymbolKind(kind: SymbolKind): SymbolKind;
@@ -63,6 +67,8 @@ export function clientSupport(caps: ClientCapabilities): ClientSupport {
   return {
     hoverMarkdown: td?.hover?.contentFormat?.includes('markdown') === true,
     hierarchicalSymbols: td?.documentSymbol?.hierarchicalDocumentSymbolSupport === true,
+    diagnosticTags: td?.publishDiagnostics?.tagSupport?.valueSet ?? [],
+    diagnosticCodeDescription: td?.publishDiagnostics?.codeDescriptionSupport === true,
     completionKind: kindMapper(td?.completion?.completionItemKind?.valueSet, COMPLETION_FALLBACK, CompletionItemKind.Text),
     documentSymbolKind: kindMapper(td?.documentSymbol?.symbolKind?.valueSet, SYMBOL_FALLBACK, SymbolKind.Variable),
     workspaceSymbolKind: kindMapper(caps.workspace?.symbol?.symbolKind?.valueSet, SYMBOL_FALLBACK, SymbolKind.Variable),
@@ -76,6 +82,8 @@ export function clientSupport(caps: ClientCapabilities): ClientSupport {
 export const FULL_SUPPORT: ClientSupport = {
   hoverMarkdown: true,
   hierarchicalSymbols: true,
+  diagnosticTags: [1, 2],
+  diagnosticCodeDescription: true,
   completionKind: kind => kind,
   documentSymbolKind: kind => kind,
   workspaceSymbolKind: kind => kind,

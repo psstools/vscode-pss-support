@@ -96,7 +96,7 @@ export function startLanguageServer(
     },
     debounceMs: options.debounceMs,
     onDiagnostics: (uri, diagnostics) => {
-      connection.sendDiagnostics({ uri, diagnostics: diagnostics.map(convertDiagnostic) });
+      connection.sendDiagnostics({ uri, diagnostics: diagnostics.map(d => convertDiagnostic(d, support)) });
     },
     onError: (uri, error) => {
       connection.console.error(`[analysis] ${uri}: ${error.message}`);
@@ -192,7 +192,7 @@ export function startLanguageServer(
       try {
         connection.sendDiagnostics({
           uri,
-          diagnostics: index.getDiagnostics(uri).map(convertDiagnostic),
+          diagnostics: index.getDiagnostics(uri).map(d => convertDiagnostic(d, support)),
         });
       } catch (_) { /* ignore errors during initial scan */ }
     }
@@ -266,7 +266,7 @@ export function startLanguageServer(
   });
   connection.onCodeAction((params: CodeActionParams) => {
     ensureParsed(params.textDocument.uri);
-    return handleCodeAction(params, index);
+    return handleCodeAction(params, index, support);
   });
   connection.languages.callHierarchy.onPrepare((params: CallHierarchyPrepareParams) =>
     handlePrepareCallHierarchy(params, index));

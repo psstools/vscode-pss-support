@@ -8,10 +8,12 @@ import { getCodeActions } from '../core/services/CodeActionService.js';
 import { WorkspaceIndex } from '../core/index/WorkspaceIndex.js';
 import { convertDiagnostic } from './LspTypeConverters.js';
 import { Diagnostic } from '../core/types/Diagnostic.js';
+import { ClientSupport, FULL_SUPPORT } from './ClientSupport.js';
 
 export function handleCodeAction(
   params: CodeActionParams,
   index: WorkspaceIndex,
+  support: ClientSupport = FULL_SUPPORT,
 ): LspCodeAction[] {
   // Convert LSP diagnostics back to model diagnostics
   const modelDiags: Diagnostic[] = params.context.diagnostics.map(d => ({
@@ -38,7 +40,7 @@ export function handleCodeAction(
     return {
       title: a.title,
       kind: a.kind === 'quickfix' ? CodeActionKind.QuickFix : CodeActionKind.Source,
-      diagnostics: a.diagnostics?.map(convertDiagnostic),
+      diagnostics: a.diagnostics?.map(d => convertDiagnostic(d, support)),
       edit: { changes },
     };
   });
