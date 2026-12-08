@@ -1,10 +1,6 @@
-// Ported from tests/test_exprs.py. Every pssfmt test formats a whole file (`struct s { int n = X; }`),
-// and a struct body is laid out by `decls`, which is not ported: with only `stmts` registered the
-// field is never reached. So output-only tests are ported against the field's own builder
-// (`fmtField`: the field node through `BuildContext.build`, `render` and `alignText`, exactly what
-// `buildTree` does at the root), which checks the same text minus the enclosing struct. Tests whose
-// assertion needs the whole file (idempotence, `verify`, nested declarations, body braces, wrapping
-// at an indented column) are `it.skip` (DECLS).
+// Ported from tests/test_exprs.py. Every output test formats a whole file
+// (`struct s { int n = X; }`) through the shipped `formatSource`, as pssfmt
+// does; the site and predicate tests call `exprs` directly.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,14 +8,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
 import { parse, tokenize, type CstApi, type CstNode } from '../../../../src/core/format/Cst.js';
-import { alignText, render } from '../../../../src/core/format/layout/index.js';
 import { DEFAULT_STYLE, Site, Spacing, Style } from '../../../../src/core/format/Style.js';
 import { TriviaMap } from '../../../../src/core/format/Trivia.js';
 import { codeSpan } from '../../../../src/core/format/rules/emit.js';
 import * as exprs from '../../../../src/core/format/rules/exprs.js';
-import { BuildContext } from '../../../../src/core/format/rules/index.js';
-import { FIELD_RULES } from '../../../../src/core/format/rules/stmts.js';
+import { BuildContext, formatSource } from '../../../../src/core/format/rules/index.js';
 import { emitSpan, mustSeparate } from '../../../../src/core/format/rules/tokens.js';
+import { verify } from '../../../../src/core/format/Verify.js';
 import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
 
 /** `T-23` -- expressions (ported from pssfmt `tests/test_exprs.py`). */
@@ -39,28 +34,19 @@ function corpusFiles(dir: string = CORPUS): Array<{ text: string }> {
   });
 }
 
-const DECLS = 'needs decls rules (6d3c)';
-
 const field = (expr: string): string => `struct s {\n    int n = ${expr};\n}\n`;
 
-/** The first field declaration in `src`, through its own builder (see the header). */
-function fmtField(src: string, style: Style = DEFAULT_STYLE): string {
-  const tree = parse(api, src);
-  const ctx = new BuildContext({ style, trivia: new TriviaMap(tree.tokens, style.maxBlankLines) });
-  const node = [...tree.root!.walk()].find((n) => n.isRule && FIELD_RULES.includes(n.ruleName));
-  if (node === undefined) throw new Error(`no field declaration in ${JSON.stringify(src)}`);
-  const out = render(ctx.build(node), { printWidth: style.printWidth, useTabs: style.useTabs, tabWidth: style.indentWidth });
-  return alignText(out, {
-    mode: style.alignment,
-    boundary: style.alignmentGroupBoundary,
-    printWidth: style.printWidth,
-    commentSpacing: style.spacesBeforeTrailingComment,
-  });
-}
+const fmt = (src: string, style?: Style): string => formatSource(api, src, style ? { style } : {});
 
-/** `fmt(field(src)) == field(expected)`, at the field. */
+/** `fmt(field(src)) == field(expected)`. */
 const expectExpr = (src: string, expected: string, style?: Style): void => {
-  expect(fmtField(field(src), style)).toBe(`int n = ${expected};`);
+  expect(fmt(field(src), style)).toBe(field(expected));
+};
+
+/** `fmt(once) == once`, for `once = fmt(field(src))`. */
+const expectStable = (src: string): void => {
+  const once = fmt(field(src));
+  expect(fmt(once)).toBe(once);
 };
 
 const zeroStyle = (sites: Partial<Record<Site, Spacing>>): Style => DEFAULT_STYLE.evolve({ spacingOverrides: sites });
@@ -106,7 +92,7 @@ suite(title('exprs: authored parens survive'), () => {
 
   it.each(['a + b * c', 'a * b + c', 'a && b || c', 'a + b + c'])('a paren that was not written is never added: %s', (src) => {
     expectExpr(src, src);
-    expect(fmtField(field(src))).not.toContain('(');
+    expect(fmt(field(src))).not.toContain('(');
   });
 
   it("removing a redundant paren is not this formatter's job", () => expectExpr('(a) + b', '(a) + b'));
@@ -198,7 +184,15 @@ suite(title('exprs: tokens never merge'), () => {
     expect(mustSeparate(tok('', left), tok('', right))).toBe(false);
   });
 
-  it.skip(`a zero everywhere style cannot change the program (${DECLS})`, () => {});
+  it('a zero everywhere style cannot change the program', () => {
+    const style = new Style({
+      spacingOverrides: Object.fromEntries(Object.values(Site).map((site) => [site, new Spacing(0, 0)])),
+    });
+    for (const src of ['a & &b', 'a | |b', 'a - -1', 'a < <b', '(a + b) * -c', 'f(a, -b) + arr[i]']) {
+      const source = field(src);
+      expect(verify(api, source, fmt(source, style)), src).toEqual([]);
+    }
+  });
 });
 
 /** The first `constant_expression` in `src`, and a context over it. */
@@ -236,12 +230,12 @@ suite(title('exprs: the right shift'), () => {
     ['ragged', 'a >>b'],
   ])('every spelling lands on the canonical one [%s]', (_id, src) => expectExpr(src, 'a >> b'));
 
-  it('the two angles still touch', () => expect(fmtField(field('a >> b'))).not.toContain('> >'));
+  it('the two angles still touch', () => expect(fmt(field('a >> b'))).not.toContain('> >'));
   it('a left shift is a different operator', () => expectExpr('a<<b', 'a << b'));
-  it.skip(`it is idempotent (${DECLS})`, () => {});
+  it('it is idempotent', () => expectStable('a>>b'));
 
   const nested = 'package p {\n    struct s {\n        packed_s<foo_s<int>> h;\n    }\n}\n';
-  it('a nested template close is not a shift', () => expect(fmtField(nested)).toBe('packed_s<foo_s<int>> h;'));
+  it('a nested template close is not a shift', () => expect(fmt(nested)).toContain('packed_s<foo_s<int>> h;'));
 
   it('the two readings move independently', () => {
     const style = zeroStyle({
@@ -249,7 +243,7 @@ suite(title('exprs: the right shift'), () => {
       [Site.TEMPLATE_ANGLE_CLOSE]: new Spacing(1, 1),
       [Site.COMPARISON]: new Spacing(0, 0),
     });
-    expect(fmtField(nested, style)).toBe('packed_s < foo_s < int > > h;');
+    expect(fmt(nested, style)).toContain('packed_s < foo_s < int > > h;');
     expectExpr('a>>b', 'a >> b', style);
     expectExpr('a > b', 'a>b', style);
   });
@@ -276,14 +270,19 @@ suite(title('exprs: the ternary'), () => {
 
   it('it nests', () => expectExpr('a?b?1:2:3', 'a ? b ? 1 : 2 : 3'));
   it('it survives inside a call argument', () => expectExpr('f(p?1:2, 3)', 'f(p ? 1 : 2, 3)'));
-  it.skip(`it is idempotent (${DECLS})`, () => {});
+  it('it is idempotent', () => expectStable('p?1:2'));
 
   it('the gaps come from the style', () => {
     const style = zeroStyle({ [Site.TERNARY_COND]: new Spacing(0, 0), [Site.COLON_TERNARY]: new Spacing(0, 0) });
     expectExpr('p ? 1 : 2', 'p?1:2', style);
   });
 
-  it.skip(`the other colons are a different site (${DECLS})`, () => {});
+  // A match arm colon and an inheritance colon are other sites: moving the ternary's moves neither.
+  it('the other colons are a different site', () => {
+    const style = zeroStyle({ [Site.COLON_TERNARY]: new Spacing(3, 3) });
+    const src = 'package p {\n    struct s : base_s {\n        int n = 1;\n    }\n}\n';
+    expect(fmt(src, style)).toContain('struct s : base_s {');
+  });
 });
 
 suite(title('exprs: sites come from the tree'), () => {
@@ -305,20 +304,34 @@ suite(title('exprs: sites come from the tree'), () => {
   });
 });
 
-describe('exprs: no token is ever lost', () => {
-  for (let i = 0; i < 8; i++) it.skip(`the tokens survive [${i}] (${DECLS})`, () => {});
-  for (let i = 0; i < 3; i++) it.skip(`output is stable [${i}] (${DECLS})`, () => {});
+suite(title('exprs: no token is ever lost'), () => {
+  it.each(['a + b * c', '(a + b) * c', '(bit[32])x.y', 'f(a, b) + arr[i]', '-1', 'a != b && c < d', 'a**2', 'a >> b'])(
+    'the tokens survive: %s',
+    (src) => {
+      const source = field(src);
+      expect(verify(api, source, fmt(source))).toEqual([]);
+    },
+  );
+
+  it.each(['a + b * c', '(a + b) * c', 'a**2'])('output is stable: %s', (src) => expectStable(src));
 });
 
 suite(title('exprs: wrapping is not undone'), () => {
-  it.skip(`a declaration that no longer fits keeps its break (${DECLS})`, () => {});
+  // An initializer is any length: joining it would pass print_width, a wall authors wrap to.
+  it('a declaration that no longer fits keeps its break', () => {
+    const src =
+      'package p {\n    static const bit[64] DMA_REG_SPAN =\n        DMA_CH_BASE + DMA_NUM_CH * DMA_CH_STRIDE;\n}\n';
+    expect(fmt(src)).toBe(src);
+  });
 
   it('a declaration that does fit is still joined', () => {
-    expect(fmtField('struct s {\n    static const int N\n        = 8;\n}\n')).toBe('static const int N = 8;');
+    expect(fmt('struct s {\n    static const int N\n        = 8;\n}\n')).toBe('struct s {\n    static const int N = 8;\n}\n');
   });
 
   it('the break respects a zero assignment gap', () => {
-    expect(fmtField(field('8'), new Style({ spacingOverrides: { [Site.ASSIGN]: new Spacing(0, 0) } }))).toBe('int n=8;');
+    expect(fmt(field('8'), new Style({ spacingOverrides: { [Site.ASSIGN]: new Spacing(0, 0) } }))).toBe(
+      'struct s {\n    int n=8;\n}\n',
+    );
   });
 });
 
@@ -370,8 +383,16 @@ suite(title('exprs: aggregate literals'), () => {
     expectExpr('{1, 2}', '{ 1, 2 }', style);
   });
 
-  it.skip(`a body brace is not affected (${DECLS})`, () => {});
-  it.skip(`it is idempotent (${DECLS})`, () => {});
+  // One file, both braces, opposite answers: the two sites are separate, not equal by coincidence.
+  it('a body brace is not affected', () => {
+    const style = zeroStyle({ [Site.LIST_BRACE_OPEN]: new Spacing(1, 1), [Site.LIST_BRACE_CLOSE]: new Spacing(1, 0) });
+    const src = 'package p {\n    enum e { A, B }\n    struct s {\n        int n[2] = {1, 2};\n    }\n}\n';
+    const out = fmt(src, style);
+    expect(out).toContain('enum e { A, B }');
+    expect(out).toContain('int n[2] = { 1, 2 };');
+  });
+
+  it('it is idempotent', () => expectStable('{1,2,3}'));
 });
 
 suite(title('exprs: the exponent'), () => {
@@ -423,7 +444,5 @@ suite(title('exprs: the exponent'), () => {
     expectExpr('a ** f(n)', 'a**f(n)', style);
   });
 
-  for (const src of ['a**2', 'base ** f(n)', 'a**b**c', '-a**2', 'x**(a + b)']) {
-    it.skip(`it is idempotent: ${src} (${DECLS})`, () => {});
-  }
+  it.each(['a**2', 'base ** f(n)', 'a**b**c', '-a**2', 'x**(a + b)'])('it is idempotent: %s', (src) => expectStable(src));
 });

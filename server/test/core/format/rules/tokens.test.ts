@@ -1,15 +1,14 @@
-// Ported from tests/test_tokens.py. Every test there that goes through `format_source` formats an
-// import, a declaration header or a declaration body -- all `decls` rules, not ported yet -- so those
-// are `it.skip` (DECLS_RULES). The driver is ported; without `decls` they would pass vacuously.
-// Ported live: the `must_separate` tables and the WORD sentinel test. Added here (no Python
-// counterpart): direct `emitSpan` checks over the import vocabulary, using the dev parser, so the
-// emitter is exercised before the driver lands.
+// Ported from tests/test_tokens.py, through the shipped `formatSource` (imports and declaration
+// headers are `decls` rules). Added here (no Python counterpart): direct `emitSpan` checks over the
+// import vocabulary, so the emitter is exercised on its own as well as through the driver.
 import { describe, it, expect } from 'vitest';
 
 import { tokenize, type CstApi } from '../../../../src/core/format/Cst.js';
 import { render } from '../../../../src/core/format/layout/index.js';
 import { Site, Spacing, Style, DEFAULT_STYLE } from '../../../../src/core/format/Style.js';
 import { TriviaMap } from '../../../../src/core/format/Trivia.js';
+import { verify } from '../../../../src/core/format/Verify.js';
+import { formatSource } from '../../../../src/core/format/rules/index.js';
 import {
   WORD,
   Wrap,
@@ -28,30 +27,65 @@ const api = (await loadDevCstApi()) as CstApi;
 const suite = api ? describe : describe.skip;
 const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
 
-const DECLS_RULES = 'needs decls rules (6d3c)';
-
 /** The two attributes `mustSeparate` reads. */
 const tok = (text: string, typeName = 'ID'): TokenLike => ({ text, typeName });
 
+const fmt = (src: string, style?: Style): string => formatSource(api, src, style ? { style } : {});
+
 // ---------------------------------------------------------------------------
-// What the style decides (all through format_source)
+// What the style decides
 // ---------------------------------------------------------------------------
 
-describe('tokens: normalisation', () => {
-  for (const id of ['already-canonical', 'spaced-out', 'wildcard', 'wrapped']) {
-    it.skip(`an import is written out [${id}] (${DECLS_RULES})`, () => {});
-  }
-  it.skip(`the wildcard is not multiplication (${DECLS_RULES})`, () => {});
-  for (const id of ['extra-space', 'tight-colon', 'spaced-out', 'pure', 'wrapped', 'action']) {
-    it.skip(`a header is written out [${id}] (${DECLS_RULES})`, () => {});
-  }
+suite(title('tokens: normalisation'), () => {
+  it.each([
+    ['already-canonical', 'import a::b;\n', 'import a::b;\n'],
+    ['spaced-out', 'import  a :: b ;\n', 'import a::b;\n'],
+    ['wildcard', 'import a::*  ;\n', 'import a::*;\n'],
+    ['wrapped', 'import\na::b;\n', 'import a::b;\n'],
+  ])('an import is written out [%s]', (_id, src, expected) => {
+    expect(fmt(src)).toBe(expected);
+  });
+
+  // The same character, two sites: picking MULTIPLICATIVE would emit `import pkg:: * ;`.
+  it('the wildcard is not multiplication', () => {
+    expect(fmt('import pkg::*;\n')).toBe('import pkg::*;\n');
+  });
+
+  it.each([
+    ['extra-space', 'struct  s {}\n', 'struct s {}\n'],
+    ['tight-colon', 'struct s:base_s {}\n', 'struct s : base_s {}\n'],
+    ['spaced-out', 'component  c  :  b  {}\n', 'component c : b {}\n'],
+    ['pure', 'pure  component c {}\n', 'pure component c {}\n'],
+    ['wrapped', 'component\nc\n:\nb {}\n', 'component c : b {}\n'],
+    ['action', 'component c {\n    action  a:b {}\n}\n', 'component c {\n    action a : b {}\n}\n'],
+  ])('a header is written out [%s]', (_id, src, expected) => {
+    expect(fmt(src)).toBe(expected);
+  });
 });
 
-describe('tokens: the gaps come from the style', () => {
-  it.skip(`the inheritance colon follows its site (${DECLS_RULES})`, () => {});
-  it.skip(`the scope resolution gap follows its site (${DECLS_RULES})`, () => {});
-  it.skip(`the semicolon gap follows its site (${DECLS_RULES})`, () => {});
-  it.skip(`a gap is the maximum not the sum (${DECLS_RULES})`, () => {});
+suite(title('tokens: the gaps come from the style'), () => {
+  it('the inheritance colon follows its site', () => {
+    const style = new Style({ spacingOverrides: { [Site.COLON_INHERITANCE]: new Spacing(0, 0) } });
+    expect(fmt('struct s : base_s {}\n', style)).toBe('struct s:base_s {}\n');
+  });
+
+  it('the scope resolution gap follows its site', () => {
+    const style = new Style({ spacingOverrides: { [Site.SCOPE_RESOLUTION]: new Spacing(1, 1) } });
+    expect(fmt('import a::b;\n', style)).toBe('import a :: b;\n');
+  });
+
+  it('the semicolon gap follows its site', () => {
+    const style = new Style({ spacingOverrides: { [Site.SEMICOLON]: new Spacing(1, 0) } });
+    expect(fmt('import a::b;\n', style)).toBe('import a::b ;\n');
+  });
+
+  // Composition is order-independent: one space between `b` and `;`, not two.
+  it('a gap is the maximum not the sum', () => {
+    const style = new Style({
+      spacingOverrides: { [Site.SCOPE_RESOLUTION]: new Spacing(1, 1), [Site.SEMICOLON]: new Spacing(1, 1) },
+    });
+    expect(fmt('import a::b;\n', style)).toBe('import a :: b ;\n');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -82,40 +116,92 @@ describe('tokens: tokens never merge', () => {
   ] as const)('operator pairs are a lexical question now [%s]', (_id, left, right, expected) => {
     expect(mustSeparate(left, right)).toBe(expected);
   });
+});
 
-  it.skip(`an escaped identifier survives a zero gap style (${DECLS_RULES})`, () => {});
-  it.skip(`an escaped identifier is delimited on the left too (${DECLS_RULES})`, () => {});
-  for (let i = 0; i < 4; i++) {
-    it.skip(`a zero everywhere style still emits valid tokens [${i}] (${DECLS_RULES})`, () => {});
-  }
+suite(title('tokens: tokens never merge (whole file)'), () => {
+  // `ESCAPED_ID` runs to the next whitespace, so `\esc{` would be one token.
+  it('an escaped identifier survives a zero gap style', () => {
+    const style = new Style({ spacingOverrides: { [Site.BRACE_OPEN]: new Spacing(0, 0) } });
+    const out = fmt('component \\top-level_c {}\n', style);
+    expect(out).toBe('component \\top-level_c {}\n');
+    expect(verify(api, 'component \\top-level_c {}\n', out)).toEqual([]);
+  });
+
+  // `component\esc` lexes as two tokens, so only the floor catches it.
+  it('an escaped identifier is delimited on the left too', () => {
+    expect(fmt('component \\esc {}\n')).toBe('component \\esc {}\n');
+  });
+
+  // Every site tightened at once -- the worst a style can do.
+  it.each(['import a::b;\n', 'struct s : base_s {}\n', 'component \\esc {}\n', 'pure component c : b {}\n'])(
+    'a zero everywhere style still emits valid tokens: %j',
+    (src) => {
+      const style = new Style({
+        spacingOverrides: Object.fromEntries(Object.values(Site).map((site) => [site, new Spacing(0, 0)])),
+      });
+      expect(verify(api, src, fmt(src, style))).toEqual([]);
+    },
+  );
 });
 
 // ---------------------------------------------------------------------------
 // What it declines
 // ---------------------------------------------------------------------------
 
-describe('tokens: it declines rather than guesses', () => {
-  for (const id of ['declaration', 'import']) {
-    it.skip(`a same line comment is left alone [${id}] (${DECLS_RULES})`, () => {});
-  }
-  for (const id of ['before-brace', 'mid-header', 'block-before-brace', 'import-before-scope', 'import-after-keyword']) {
-    it.skip(`an own line comment is left alone [${id}] (${DECLS_RULES})`, () => {});
-  }
-  it.skip(`an import function is not an import statement (${DECLS_RULES})`, () => {});
+suite(title('tokens: it declines rather than guesses'), () => {
+  it.each([
+    ['declaration', 'struct s : b {} // why\n'],
+    ['import', 'package p {\n    import a::b; // why\n}\n'],
+  ])('a same line comment is left alone [%s]', (_id, src) => {
+    expect(fmt(src)).toBe(src);
+  });
+
+  // A leading own-line comment would be dropped, not just misplaced, if not declined.
+  it.each([
+    ['before-brace', 'component c\n    // why\n{}\n'],
+    ['mid-header', 'component\n// why\nc {}\n'],
+    ['block-before-brace', 'component c\n/* why */\n{}\n'],
+    ['import-before-scope', 'package p {\n    import a\n    // why\n    ::b;\n}\n'],
+    ['import-after-keyword', 'package p {\n    import\n    // why\n    a::b;\n}\n'],
+  ])('an own line comment is left alone [%s]', (_id, src) => {
+    expect(fmt(src)).toBe(src);
+  });
+
+  it('an import function is not an import statement', () => {
+    const src = 'component c {\n    import target function read;\n}\n';
+    expect(fmt(src)).toBe(src);
+  });
 });
 
-describe('tokens: no token is ever lost', () => {
-  for (let i = 0; i < 7; i++) {
-    it.skip(`the tokens survive [${i}] (${DECLS_RULES})`, () => {});
-  }
-  for (let i = 0; i < 3; i++) {
-    it.skip(`output is stable [${i}] (${DECLS_RULES})`, () => {});
-  }
+suite(title('tokens: no token is ever lost'), () => {
+  it.each([
+    'import a::b;\n',
+    'import  a :: * ;\n',
+    'struct s:base_s {}\n',
+    'component \\top-level_c {}\n',
+    'package p {\n    import a::*;\n    struct s : b {}\n}\n',
+    'struct s<int W=8> : base_s {}\n',
+    'component c /* why */ {}\n',
+  ])('the tokens survive: %j', (src) => {
+    expect(verify(api, src, fmt(src))).toEqual([]);
+  });
+
+  it.each(['import  a :: b ;\n', 'component\nc\n:\nb {}\n', 'component \\esc {}\n'])('output is stable: %j', (src) => {
+    const once = fmt(src);
+    expect(fmt(once)).toBe(once);
+  });
 });
 
-describe('tokens: the caller can override a site', () => {
-  it.skip(`one token type two gaps (${DECLS_RULES})`, () => {});
-  it.skip(`an override beats the vocabulary entry (${DECLS_RULES})`, () => {});
+// `sitesAt` through its real consumer: the same token type comes out two ways in one span.
+suite(title('tokens: the caller can override a site'), () => {
+  it('one token type two gaps', () => {
+    expect(fmt('struct s {\n    int n = a--1;\n}\n')).toBe('struct s {\n    int n = a - -1;\n}\n');
+  });
+
+  // `(` is WORD in the expression vocabulary and is still spaced right: only the override can do that.
+  it('an override beats the vocabulary entry', () => {
+    expect(fmt('struct s {\n    int n = f( a );\n}\n')).toBe('struct s {\n    int n = f(a);\n}\n');
+  });
 });
 
 it('the WORD sentinel is not a site', () => {
