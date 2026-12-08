@@ -32,14 +32,14 @@ describe('TestProject.fromFiles', () => {
       'pkg.pss': 'package p { struct s { } }',
       'top.pss': 'component top { p::s x; }',
     });
-    expect(p.diagnostics('top.pss').filter(d => d.code === 'undefined-type')).toHaveLength(0);
+    expect(p.diagnostics('top.pss').filter(d => d.code === 'PSS002')).toHaveLength(0);
   });
 
   it('flags genuinely undefined types', () => {
     const p = TestProject.fromFiles({
       'top.pss': 'component top { does_not_exist x; }',
     });
-    expect(p.diagnostics('top.pss').some(d => d.code === 'undefined-type')).toBe(true);
+    expect(p.diagnostics('top.pss').some(d => d.code === 'PSS002')).toBe(true);
   });
 });
 
@@ -91,7 +91,7 @@ describe('TestProject.edit', () => {
   it('re-indexes after an edit', () => {
     const p = TestProject.fromFiles({ 'a.pss': 'component c { }' });
     p.edit('a.pss', 'component c { unknown_t x; }');
-    expect(p.diagnostics('a.pss').some(d => d.code === 'undefined-type')).toBe(true);
+    expect(p.diagnostics('a.pss').some(d => d.code === 'PSS002')).toBe(true);
   });
 
   it('propagates an edit to dependent files', () => {
@@ -99,11 +99,11 @@ describe('TestProject.edit', () => {
       'pkg.pss': 'package p { struct s { } }',
       'top.pss': 'component top { p::s x; }',
     });
-    expect(p.diagnostics('top.pss').some(d => d.code === 'undefined-type')).toBe(false);
+    expect(p.diagnostics('top.pss').some(d => d.code === 'PSS002')).toBe(false);
 
     p.edit('pkg.pss', 'package p { }');
 
-    expect(p.diagnostics('top.pss').some(d => d.code === 'undefined-type')).toBe(true);
+    expect(p.diagnostics('top.pss').some(d => d.code === 'PSS002')).toBe(true);
   });
 });
 

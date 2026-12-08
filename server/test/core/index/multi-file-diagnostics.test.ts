@@ -51,7 +51,7 @@ describe('multi-file diagnostics', () => {
     const diags = index.getDiagnostics('file:///pss_top.pss');
     const fooDiags = diags.filter(d => d.message.includes("'foo'"));
     expect(fooDiags).toHaveLength(1);
-    expect(fooDiags[0].code).toBe('undefined-type');
+    expect(fooDiags[0].code).toBe('PSS002');
   });
 
   it('should NOT flag mycomp_c in pss_top.pss (defined in another file)', () => {

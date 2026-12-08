@@ -48,7 +48,8 @@ function findAll<T extends AST.ScopeChild>(
   const out: T[] = [];
   const visit = (node: AST.ScopeChild): void => {
     if (node instanceof cls) out.push(node);
-    if (node instanceof AST.Scope) node.children.forEach(visit);
+    // Activity scopes are `SymbolScope`s, not `Scope`s, but hold children too.
+    (node as { children?: AST.ScopeChild[] }).children?.forEach(visit);
   };
   visit(root);
   return out;
@@ -266,7 +267,7 @@ describe('PSS 3.1 constructs', () => {
       expect(s.annotations).toHaveLength(1);
       expect(s.annotations[0].is_standalone).toBe(false);
       expect(s.annotations[0].type?.elems.map(e => e.id?.id)).toEqual(['desc_s']);
-      expect(s.annotations[0].parameters.map(p => p.name?.id)).toEqual(['desc']);
+      expect(s.annotations[0].parameters.map(p => p.name?.id?.id)).toEqual(['desc']);
     });
 
     it('makes a standalone annotation a scope child of its own', () => {
@@ -295,7 +296,7 @@ describe('PSS 3.1 constructs', () => {
             @g {} int y;
             action a {
               @h {} int z;
-              activity { @i {} }
+              activity { @i {} sequence { } }
             }
           }
         }
@@ -379,8 +380,8 @@ describe('PSS 3.1 constructs', () => {
     it('builds typed constraint statements', () => {
       const gs = build('struct s { rand int x; constraint c { soft x > 10; x < 20; } }');
       const block = find(gs, AST.ConstraintBlock);
-      // `name` is a plain string here, not an identifier node.
-      expect(block.name).toBe('c');
+      // `name` is an identifier node.
+      expect(block.name?.id).toBe('c');
       expect(block.constraints.map(s => s.constructor.name)).toEqual([
         'ConstraintStmtSoft',
         'ConstraintStmtExpr',

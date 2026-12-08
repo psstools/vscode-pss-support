@@ -5,9 +5,9 @@ import { startTestServer, initialize, openDoc, waitForDiagnostics, TestServer } 
  * Position encoding (plan 1.7). The server speaks UTF-16, the LSP default,
  * and must not claim otherwise even to a client that offers UTF-8 or UTF-32.
  *
- * A syntax error is used because its column comes straight from a token; the
- * linker's markers carry a separate off-by-one (see disk-workspace.test.ts).
- * In each line the `}` that should have been preceded by `;` is the error.
+ * A syntax error is used because its column comes straight from a token. In
+ * each line a `;` is missing before the `}`, and the parser reports it where
+ * the `;` belongs: just after the `a`.
  */
 
 const URI = 'file:///ws/enc.pss';
@@ -26,7 +26,7 @@ async function errorColumn(line: string): Promise<{ actual: number; utf16: numbe
   const published = await waitForDiagnostics(server, URI);
   server.dispose();
   server = undefined;
-  return { actual: published.diagnostics[0].range.start.character, utf16: line.indexOf('}') };
+  return { actual: published.diagnostics[0].range.start.character, utf16: line.indexOf(' }') };
 }
 
 describe('position encoding', () => {

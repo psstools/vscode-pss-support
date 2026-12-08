@@ -74,7 +74,7 @@ describe('code action round-trip', () => {
    * The "suggest import" quick fix is reachable, and these pin the loop.
    *
    * It was not, under the old analyzer: that resolved unqualified
-   * cross-package references without requiring an import, so `undefined-type`
+   * cross-package references without requiring an import, so `PSS002`
    * was raised only for types that existed in no package at all -- exactly
    * the case where there is nothing to import. The parser's linker follows
    * the LRM and requires the import, which puts the diagnostic and the fix
@@ -90,7 +90,7 @@ describe('code action round-trip', () => {
       'top.pss': 'component top {\n    target_s x;\n}',
     });
 
-    expect(p.diagnostics('top.pss').filter(d => d.code === 'undefined-type')).toHaveLength(1);
+    expect(p.diagnostics('top.pss').filter(d => d.code === 'PSS002')).toHaveLength(1);
   });
 
   it('offers an import fix whose edit makes the diagnostic go away', () => {
@@ -107,7 +107,7 @@ describe('code action round-trip', () => {
 
     // The round trip: the fix the server offered has to actually fix it.
     expect(p.text('top.pss')).toContain('import my_pkg::target_s;');
-    expect(p.diagnostics('top.pss').filter(d => d.code === 'undefined-type')).toHaveLength(0);
+    expect(p.diagnostics('top.pss').filter(d => d.code === 'PSS002')).toHaveLength(0);
   });
 
   it('offers no import fix for a type that exists nowhere', () => {
@@ -115,7 +115,7 @@ describe('code action round-trip', () => {
       'top.pss': 'component top {\n    nowhere_s x;\n}',
     });
 
-    expect(p.diagnostics('top.pss').some(d => d.code === 'undefined-type')).toBe(true);
+    expect(p.diagnostics('top.pss').some(d => d.code === 'PSS002')).toBe(true);
     // There is no package declaring `nowhere_s`, so no import can be suggested.
     const imports = p.codeActionsAt('top.pss').filter(a => a.title.toLowerCase().includes('import'));
     expect(imports).toEqual([]);

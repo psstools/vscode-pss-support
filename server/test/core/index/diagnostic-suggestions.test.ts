@@ -46,7 +46,7 @@ describe('diagnostic suggestions', () => {
     // One code covers every unresolved name; the old analyzer had a separate
     // one per syntactic position (base type, extend target, field type).
     const d = diags.find(d => d.message.includes("'base_z'"));
-    expect(d?.code).toBe('undefined-type');
+    expect(d?.code).toBe('PSS002');
     expect(d!.message).toMatch(/did you mean 'base_s'/i);
   });
 
@@ -77,7 +77,7 @@ describe('diagnostic suggestions', () => {
 
     const diags = index.getDiagnostics('file:///ext.pss');
     const d = diags.find(d => d.message.includes("'mycomp_d'"));
-    expect(d?.code).toBe('undefined-type');
+    expect(d?.code).toBe('PSS002');
     expect(d!.message).toMatch(/did you mean 'mycomp_c'/i);
   });
 

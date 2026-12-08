@@ -85,7 +85,7 @@ describe('DocumentSession', () => {
 
     const entry = published.find(p => p.uri === URI);
     expect(entry).toBeDefined();
-    expect(entry!.diagnostics.some(d => d.code === 'undefined-type')).toBe(true);
+    expect(entry!.diagnostics.some(d => d.code === 'PSS002')).toBe(true);
   });
 
   it('clears diagnostics and drops the file on close', () => {

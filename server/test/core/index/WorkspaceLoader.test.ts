@@ -84,7 +84,7 @@ describe('WorkspaceLoader', () => {
     const index = trackIndex(await WorkspaceLoader.load(['file:///ws'], { fs }));
 
     const diags = index.getDiagnostics(pathToUri('/ws/top.pss'));
-    expect(diags.filter(d => d.code === 'undefined-type')).toHaveLength(0);
+    expect(diags.filter(d => d.code === 'PSS002')).toHaveLength(0);
   });
 
   it('loads multiple roots into one index', async () => {

@@ -26,18 +26,22 @@ function severityOf(s: MarkerSeverity): DiagnosticSeverity {
 }
 
 /**
- * Recover `undefined-type` from a marker the core left unclassified.
+ * The catalogue id of an unknown-symbol marker ("unknown type 'foo'").
  *
- * `Marker.code` is optional because the core does not yet call `setId()` for
- * every marker it raises, and the name-resolution ones are among the missing.
- * Something has to fill the gap, because a code is not decoration here: the
- * "add the missing import" quick fix triggers on exactly this classification,
- * and without it the fix silently stops being offered.
+ * A code is not decoration here: the "add the missing import" quick fix
+ * triggers on exactly this classification, and without it the fix silently
+ * stops being offered. `Parser.catalog()` documents it.
+ */
+export const UNKNOWN_SYMBOL = 'PSS002';
+
+/**
+ * Recover `UNKNOWN_SYMBOL` from a marker the core left unclassified.
  *
- * Matching message text is the same second source of truth the Python API
- * resorts to, and it is no better here -- it is just confined to one function
- * at the one boundary that already translates markers. It should be deleted
- * the moment `TaskResolveRef` assigns these markers an id of their own.
+ * `Marker.code` is optional: the core takes it from the catalogue's message
+ * patterns, and a message no pattern claims has none. Matching message text is
+ * the same second source of truth the Python API resorts to; it is confined to
+ * the one boundary that already translates markers, and should be deleted
+ * once `Marker.code` becomes required.
  */
 const UNDEFINED_TYPE = /^unknown (type|identifier) '/;
 
@@ -61,7 +65,7 @@ export function markerToDiagnostic(marker: Marker): Diagnostic {
   if (marker.code !== undefined) {
     diagnostic.code = marker.code;
   } else if (UNDEFINED_TYPE.test(marker.message)) {
-    diagnostic.code = 'undefined-type';
+    diagnostic.code = UNKNOWN_SYMBOL;
   }
 
   if (marker.related.length > 0) {

@@ -58,15 +58,9 @@ describe('workspace on disk', () => {
     expect(diags[0].severity).toBe(DiagnosticSeverity.Error);
     expect(diags[0].message).toBe("unknown type 'nowhere_s'");
     expect(diags[0].range.start.line).toBe(2);
-    // Recorded gap: the column should be 4 (0-based), where `nowhere_s` starts.
-    //
-    // `Location.linepos` is 0-based when it comes from a token and 1-based
-    // when it comes from an AST node (`AstBuilderInt.cpp` adds one;
-    // `syntaxError` does not). The marker emitter adds one unconditionally,
-    // which is right for syntax markers and one too far right for every
-    // marker the linker raises. Pinned here so that fixing the core shows up
-    // as this test failing rather than as a silent shift.
-    expect(diags[0].range.start.character).toBe(5);
+    // Column 4 (0-based), where `nowhere_s` starts. pssparser before 3.7
+    // reported linker markers one column too far right.
+    expect(diags[0].range.start.character).toBe(4);
   });
 
   it('reports a clean project with no diagnostics', async () => {

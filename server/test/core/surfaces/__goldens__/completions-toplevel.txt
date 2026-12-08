@@ -25,10 +25,18 @@ Component addr_space_base_c -- component
 Component addr_space_group_c -- component
 Struct addr_trait_s -- struct
 Function addr_value -- function
+Function addr_value_abs -- function
+Function addr_value_solve -- function
+Enum alloc_access_mode_e -- enum
+Struct alloc_base_mode_s -- struct
+Enum alloc_share_mode_e -- enum
+Enum alloc_skip_mode_e -- enum
 Component contiguous_addr_space_c -- component
 Struct empty_addr_trait_s -- struct
+Function get_tag -- function
 Function make_handle_from_claim -- function
 Function make_handle_from_handle -- function
+Struct mem_access_desc_s -- struct
 Struct node_s -- struct
 Function read16 -- function
 Function read32 -- function
@@ -50,12 +58,4 @@ Function write16 -- function
 Function write32 -- function
 Function write64 -- function
 Function write8 -- function
-Function write_bytes -- function
-Function write_struct -- function
-Struct array -- struct
-Struct empty_executor_trait_s -- struct
-Function executor -- function
-Component executor_base_c -- component
-Component executor_c -- component
-Struct executor_claim_s -- struct
-... 22 more (82 total)
+... 69 more (129 total)
