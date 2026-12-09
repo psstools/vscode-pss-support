@@ -5,22 +5,21 @@ Document Formatting
 -------------------
 
 Press ``Shift+Alt+F`` (or right-click → **Format Document**) to reformat the
-current file. The formatter only changes whitespace:
+current file. Format works in two passes. The first only changes whitespace:
 
 - it re-indents each line by its brace depth;
 - it removes trailing blanks;
 - it adds a final newline (``format.insertFinalNewline``).
 
-It never changes code, comments or strings: ``"""`` template strings are kept
-byte for byte, continuation lines inside ``( )`` and ``[ ]`` keep their
-alignment, and regions between ``// pssfmt off`` and ``// pssfmt on`` are left
-alone. A file that does not parse, or whose braces do not balance, is not
-changed at all.
+The second applies the layout rules of the ``pssfmt`` formatter: line
+breaking, spacing around operators, aligned declarations. Its output is
+checked before it is used; if the check fails, Format applies the first
+pass alone.
 
-Layout in the style of the ``pssfmt`` formatter (line breaking, spacing
-around operators, aligned declarations) is built in and is used when the
-parser provides the syntax tree it needs; the released pssparser does not
-yet, so Format stays whitespace-only for now.
+Format never drops code, comments or strings: ``"""`` template strings are
+kept byte for byte, and regions between ``// pssfmt off`` and
+``// pssfmt on`` are left alone. A file that does not parse, or whose braces
+do not balance, is not changed at all.
 
 Style
 -----
@@ -49,8 +48,7 @@ lines with strings, integers and booleans, plus ``[tables]``.
 Range Formatting
 ----------------
 
-**Format Selection** is accepted, but formats the whole file: the edits are
-whitespace-only, so this is always safe.
+**Format Selection** is accepted, but formats the whole file.
 
 Folding
 -------

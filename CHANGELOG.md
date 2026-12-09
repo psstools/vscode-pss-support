@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### PSS 3.1
-- Parsing uses pssparser 3.7.2 (PSS 3.1), run in-process as WebAssembly. The
+- Parsing uses pssparser 3.8.0 (PSS 3.1), run in-process as WebAssembly. The
   prebuilt package is the default; `npm run bootstrap:source` builds the
   parser from source instead.
 - Syntax colouring knows every 3.1 keyword, from one shared keyword list.
@@ -49,17 +49,18 @@
   after every file).
 
 ### Formatter
-- Format Document now only changes whitespace: it re-indents by brace depth,
-  removes trailing blanks and adds the final newline. It never changes code,
+- Format Document re-indents by brace depth, removes trailing blanks and adds
+  the final newline, then applies pssfmt's layout rules. It never drops code,
   comments or strings (`"""` templates are kept byte for byte), skips
   `// pssfmt off` ... `// pssfmt on` regions, and does nothing to a file
   that does not parse. The previous formatter could drop constraints, execs,
   comments and annotations.
 - pssfmt's layout rules (declarations, expressions, constraints, activities,
   functions, exec blocks, templates) are ported to the language server and
-  pass pssfmt's golden cases. Format Document uses them when pssparser
-  provides its formatting syntax tree (not in a released pssparser yet);
-  until then it stays whitespace-only.
+  pass pssfmt's golden cases. They work on the formatting syntax tree of
+  pssparser 3.8.0, which the extension now uses. If their output fails the
+  formatter's safety check, Format Document applies the whitespace edits
+  alone.
 - Format Document reads the `.pssfmt` file (or `pyproject.toml`
   `[tool.pssfmt]` table) nearest the document, as pssfmt does, stopping at the
   repository or workspace root. When one is found it wins over

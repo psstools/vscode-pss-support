@@ -146,7 +146,7 @@ them is not mistaken for a file that is working:
    * - Field
      - Intended meaning
    * - ``standardVersion``
-     - PSS standard version. The parser (pssparser 3.7.2) always reads PSS 3.1.
+     - PSS standard version. The parser (pssparser 3.8.0) always reads PSS 3.1.
    * - ``defines``
      - Compile-time defines for ``compile if`` expressions.
    * - ``lint.enabled``

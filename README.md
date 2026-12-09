@@ -2,7 +2,7 @@
 
 Language support for the Accellera Portable Stimulus Standard (PSS) 3.1.
 
-Files are parsed by [pssparser](https://github.com/PSSTools/pssparser) 3.7.2,
+Files are parsed by [pssparser](https://github.com/PSSTools/pssparser) 3.8.0,
 compiled to WebAssembly and run inside the extension: no Python, Java or
 native build is needed.
 
