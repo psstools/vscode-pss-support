@@ -337,13 +337,16 @@ export class TestProject {
     return rename(this.uri(name), this.position(name, label), newName, this.index);
   }
 
-  /** Format as the server does: `.pssfmt` files are looked up in `fs`, stopping at the workspace root. */
-  format(name: string, cstApi?: CstApi): TextEdit[] {
+  /**
+   * Format as the server does: `.pssfmt` files are looked up in `fs`, stopping at the workspace root.
+   * `cstApi` = `null` runs the whitespace pass only.
+   */
+  format(name: string, cstApi?: CstApi | null): TextEdit[] {
     return formatFile(this.uri(name), this.index, this.config, cstApi, { fs: this.fs, roots: [ROOT] });
   }
 
   /** The formatted text of a file, with the edits already applied. */
-  formatted(name: string, cstApi?: CstApi): string {
+  formatted(name: string, cstApi?: CstApi | null): string {
     return applyTextEdits(this.text(name), this.format(name, cstApi));
   }
 

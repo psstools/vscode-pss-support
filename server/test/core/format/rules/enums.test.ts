@@ -5,7 +5,7 @@ import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { DEFAULT_STYLE, SemicolonMode, Site, Spacing, Style } from '../../../../src/core/format/Style.js';
 import { formatSafely } from '../../../../src/core/format/Verify.js';
 import { REGISTRY, formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-40` -- enum declarations (`P3-12`), ported from pssfmt `tests/test_enums.py`.
@@ -15,9 +15,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * assignments is a table, one item per line -- a shape decision, not a width one.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const fmt = (src: string, style: Style = DEFAULT_STYLE): string => formatSource(api, src, { style });
 
@@ -37,13 +35,13 @@ describe('enums: it is reached at all', () => {
   });
 });
 
-suite(title('enums: it is reached at all'), () => {
+describe('enums: it is reached at all', () => {
   it('an enum is no longer reproduced verbatim', () => {
     expect(one('    enum e {A,B}')).toEqual(['    enum e { A, B }']);
   });
 });
 
-suite(title('enums: the separator'), () => {
+describe('enums: the separator', () => {
   it('the comma stays with the item before it', () => {
     expect(one('    enum e : bit[2] {A = 0,B = 1}')).toEqual([
       '    enum e : bit[2] {',
@@ -87,7 +85,7 @@ suite(title('enums: the separator'), () => {
   });
 });
 
-suite(title('enums: one line or one per line'), () => {
+describe('enums: one line or one per line', () => {
   it('bare names stay on one line', () => {
     expect(one('    enum op_mode_e {\nFAST,\nSLOW\n}')).toEqual(['    enum op_mode_e { FAST, SLOW }']);
   });
@@ -118,7 +116,7 @@ suite(title('enums: one line or one per line'), () => {
   });
 });
 
-suite(title('enums: the measured gaps'), () => {
+describe('enums: the measured gaps', () => {
   it('the braces are spaced inside', () => {
     expect(one('    enum e {A, B}')).toEqual(['    enum e { A, B }']);
   });
@@ -141,7 +139,7 @@ suite(title('enums: the measured gaps'), () => {
   });
 });
 
-suite(title('enums: the column stop'), () => {
+describe('enums: the column stop', () => {
   it('a hand built value table survives', () => {
     expect(one('    enum e : bit[2] {\n        DMA_ADDR_FIXED = 0,\n        DMA_ADDR_INCR  = 1\n    }')).toEqual([
       '    enum e : bit[2] {',
@@ -161,7 +159,7 @@ suite(title('enums: the column stop'), () => {
   });
 });
 
-suite(title('enums: the style is consulted'), () => {
+describe('enums: the style is consulted', () => {
   it('the brace sites reach an inline enum', () => {
     const style = new Style({
       spacingOverrides: { [Site.BRACE_OPEN]: new Spacing(1, 0), [Site.BRACE_CLOSE]: new Spacing(0, 0) },
@@ -196,7 +194,7 @@ const SOURCES = [
   'package p {\n    enum e : bit[2] {\n        A = 0,\n        BB  = 1\n    }\n}\n',
 ];
 
-suite(title('enums: safety'), () => {
+describe('enums: safety', () => {
   it.each(SOURCES)('the verifier accepts it: %j', (src) => {
     const result = formatSafely(api, src, (s) => fmt(s), { allowDroppedSemicolons: true });
     expect(result.ok, result.diagnostic()).toBe(true);

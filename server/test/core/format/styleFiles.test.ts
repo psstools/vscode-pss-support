@@ -12,9 +12,9 @@ import { MemFileSystem } from '../../../src/core/io/MemFileSystem.js';
 import { PSSConfigAdapter } from '../../../src/core/config/PSSConfigLoader.js';
 import { handleFormatting } from '../../../src/lsp/LspFormattingHandler.js';
 import { TestProject } from '../../helpers/TestProject.js';
-import { loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
-const api = await loadDevCstApi();
+const api = cstApi;
 
 describe('parseToml', () => {
   it('reads the scalars a .pssfmt uses', () => {
@@ -196,7 +196,7 @@ describe('Format command: settings and .pssfmt (whitespace path)', () => {
   });
 });
 
-(api ? describe : describe.skip)('Format command: one indent for the whitespace pass and the rules', () => {
+describe('Format command: one indent for the whitespace pass and the rules', () => {
   it('pss.format.indentSize 2 indents rule-built and copied bodies alike', () => {
     const p = TestProject.fromFiles({ 'a.pss': SOURCE }, { config: new PSSConfigAdapter({ format: { indentSize: 2 } }) });
     const out = p.formatted('a.pss', api);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TestProject } from '../helpers/TestProject.js';
+import { TestProject, applyTextEdits } from '../helpers/TestProject.js';
 import { handleHover } from '../../src/lsp/LspHoverHandler.js';
 import { handleDefinition } from '../../src/lsp/LspDefinitionHandler.js';
 import { handleReferences } from '../../src/lsp/LspReferencesHandler.js';
@@ -263,7 +263,7 @@ describe('LspFormattingHandler', () => {
     const edits = handleFormatting({ textDocument: { uri: p.uri('a.pss') }, options: FMT_OPTS }, p.index);
 
     expect(edits.length).toBeGreaterThan(0);
-    expect(edits[0].newText).toContain('    int a;');
+    expect(applyTextEdits('component c {\n int a;\n}', edits)).toBe('component c {\n    int a;\n}\n');
   });
 
   it('returns no edits for an unknown document', () => {

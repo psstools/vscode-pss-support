@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { formatSafely } from '../../../../src/core/format/Verify.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 import { render, text, widthOf } from '../../../../src/core/format/layout/index.js';
 import { concat, group, indent } from '../../../../src/core/format/layout/ir.js';
 import { charWidth, expandTabs } from '../../../../src/core/format/layout/width.js';
@@ -12,9 +12,7 @@ import { charWidth, expandTabs } from '../../../../src/core/format/layout/width.
  * `tests/layout/test_width.py`). The counting unit is display columns; these
  * tests exist so that an accidental drift back to `.length` is caught.
  */
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 describe('layout width', () => {
   it('ascii is one column per character', () => {
@@ -89,7 +87,7 @@ describe('layout width', () => {
 
 // The end-to-end defect (pssfmt P3-8), from outside, in every shape that reaches it: a declined
 // construct is emitted as the author's bytes, and a tab in them used to abort the render.
-suite(title('layout width: a tab the author wrote'), () => {
+describe('layout width: a tab the author wrote', () => {
   it.each([
     ['package p {\n\tcovergroup cg {\n\t\tc : coverpoint x;\n\t}\n}\n',
       'a tab-indented multi-line declined construct'],

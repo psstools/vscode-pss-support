@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import { formatDocument, minimalEdit } from '../../../src/core/services/FormatterService.js';
 import { applyTextEdits } from '../../helpers/TestProject.js';
-import { loadDevCstApi } from '../format/devParser.js';
+import { cstApi } from '../format/cstApi.js';
 
 function format(source: string): string {
-  return applyTextEdits(source, formatDocument(source));
+  return applyTextEdits(source, formatDocument(source, undefined, null));
 }
 
-describe('FormatterService', () => {
+describe('FormatterService: the whitespace pass', () => {
   it('re-indents by brace depth', () => {
     expect(format('package p {\nstruct s {\n  rand bit[32] x;\n      }\n}\n'))
       .toBe('package p {\n    struct s {\n        rand bit[32] x;\n    }\n}\n');
@@ -27,7 +27,7 @@ describe('FormatterService', () => {
   });
 
   it('returns no edits for empty source', () => {
-    expect(formatDocument('')).toHaveLength(0);
+    expect(formatDocument('', undefined, null)).toHaveLength(0);
   });
 
   it('leaves continuation lines inside parentheses as written', () => {
@@ -37,7 +37,7 @@ describe('FormatterService', () => {
 
   it('honours the configured indent size', () => {
     const config = { get: <T>(key: string, dflt: T): T => (key === 'pss.format.indentSize' ? 2 as T : dflt) };
-    expect(applyTextEdits('struct s {\nint x;\n}\n', formatDocument('struct s {\nint x;\n}\n', config)))
+    expect(applyTextEdits('struct s {\nint x;\n}\n', formatDocument('struct s {\nint x;\n}\n', config, null)))
       .toBe('struct s {\n  int x;\n}\n');
   });
 });
@@ -69,9 +69,9 @@ describe('FormatterService: minimalEdit', () => {
   });
 });
 
-const devApi = await loadDevCstApi();
+const devApi = cstApi;
 
-(devApi ? describe : describe.skip)('FormatterService: with the pssfmt rules (dev parser)', () => {
+describe('FormatterService: with the pssfmt rules', () => {
   const formatRules = (source: string): string => applyTextEdits(source, formatDocument(source, undefined, devApi));
 
   it('lays out declarations and still re-indents bodies the rules copy unchanged', () => {

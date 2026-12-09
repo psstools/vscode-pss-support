@@ -44,15 +44,16 @@ export interface StyleFileSource {
  * indent. Both passes use one `Style` (`style`, by default the editor's
  * settings over pssfmt's defaults: `settingsStyle`), so their indents agree.
  * If the fail-safe rejects the rules' output, the whitespace edits alone are
- * returned. A parser without the API gets the whitespace path only.
+ * returned. A parser without the API, or `cstApi` = `null`, gets the
+ * whitespace path only.
  */
 export function formatDocument(
   source: string,
   config?: IConfiguration,
-  cstApi: CstApi | undefined = formatterCstApi,
+  cstApi: CstApi | null | undefined = formatterCstApi,
   style: Style = settingsStyle(config),
 ): TextEdit[] {
-  if (cstApi !== undefined) {
+  if (cstApi) {
     const safe = formatWithRules(cstApi, source, style);
     if (safe.ok) return minimalEdit(source, safe.text);
   }
@@ -163,7 +164,7 @@ export function formatFile(
   uri: string,
   index: WorkspaceIndex,
   config?: IConfiguration,
-  cstApi: CstApi | undefined = formatterCstApi,
+  cstApi: CstApi | null | undefined = formatterCstApi,
   files?: StyleFileSource,
 ): TextEdit[] {
   const text = index.getText(uri);

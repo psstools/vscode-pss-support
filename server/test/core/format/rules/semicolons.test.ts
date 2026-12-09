@@ -7,7 +7,7 @@ import { Construct, DEFAULT_STYLE, SemicolonMode, Style } from '../../../../src/
 import { checkTokenEquivalence, formatSafely, verify } from '../../../../src/core/format/Verify.js';
 import { SELF_TERMINATING } from '../../../../src/core/format/rules/decls.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-41` -- the optional semicolon (ported from pssfmt `tests/test_semicolons.py`).
@@ -18,9 +18,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * verifier's exemption still refuse everything but a `;`.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const PRESERVE = new Style({ optionalSemicolon: SemicolonMode.PRESERVE });
 const REQUIRE = new Style({ optionalSemicolon: SemicolonMode.REQUIRE });
@@ -39,7 +37,7 @@ const equivalence = (a: string, b: string, dropped = false, added = false) =>
 // The option
 // ---------------------------------------------------------------------------
 
-suite(title('semicolons: the default omits'), () => {
+describe('semicolons: the default omits', () => {
   it.each(['struct s {}', 'buffer b {}', 'component c {}', 'enum e { A, B }', 'struct s : base_s {}'])(
     'a declaration loses it: %s',
     (decl) => {
@@ -69,7 +67,7 @@ suite(title('semicolons: the default omits'), () => {
   });
 });
 
-suite(title('semicolons: preserve keeps it'), () => {
+describe('semicolons: preserve keeps it', () => {
   it('the semicolon survives', () => {
     expect(body('    struct s {};', PRESERVE)).toEqual(['    struct s {};']);
   });
@@ -93,7 +91,7 @@ suite(title('semicolons: preserve keeps it'), () => {
   });
 });
 
-suite(title('semicolons: require writes it'), () => {
+describe('semicolons: require writes it', () => {
   it.each(['struct s {}', 'buffer b {}', 'component c {}', 'enum e { A, B }'])('a declaration gains one: %s', (decl) => {
     expect(body(`    ${decl}`, REQUIRE)).toEqual([`    ${decl};`]);
   });
@@ -145,7 +143,7 @@ suite(title('semicolons: require writes it'), () => {
   });
 });
 
-suite(title('semicolons: it is a style question'), () => {
+describe('semicolons: it is a style question', () => {
   it('a per construct override reaches the rule', () => {
     const style = new Style({
       optionalSemicolon: SemicolonMode.OMIT,
@@ -186,7 +184,7 @@ describe('semicolons: the config key', () => {
 
 // Each is a lone `;` next to the member before it, on the same line -- indistinguishable by
 // *position* from the decoration cases above. Only the grammar of the member separates them.
-suite(title('semicolons: required semicolons stay'), () => {
+describe('semicolons: required semicolons stay', () => {
   it('a local declaration keeps its terminator', () => {
     expect(fmt('package p {\n    function void f() {\n        int x = 1;\n    }\n}\n')).toContain('int x = 1;');
   });
@@ -226,7 +224,7 @@ suite(title('semicolons: required semicolons stay'), () => {
 // Comments
 // ---------------------------------------------------------------------------
 
-suite(title('semicolons: comments survive the deletion'), () => {
+describe('semicolons: comments survive the deletion', () => {
   it('a trailing comment moves to the brace', () => {
     expect(body('    struct s {};  // done')).toEqual(['    struct s {}  // done']);
   });
@@ -256,7 +254,7 @@ const SOURCES = [
   'component c {\n    string s = "never closed;\n    int x = 1;\n}\n',
 ];
 
-suite(title('semicolons: the verifier'), () => {
+describe('semicolons: the verifier', () => {
   it.each(SOURCES)('the fail safe accepts the default style: %j', (src) => {
     const result = formatSafely(api, src, (s) => fmt(s), { allowDroppedSemicolons: true });
     expect(result.ok, result.diagnostic()).toBe(true);

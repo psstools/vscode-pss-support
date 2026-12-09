@@ -11,13 +11,11 @@ import {
   type Formatter,
   type SafeResult,
 } from '../../../src/core/format/Verify.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
 /** `P1-3` -- the verifier and the fail-safe (ported from pssfmt `tests/verify/`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const SRC = 'component c {\n    int x; // note\n    /* block */\n}\n';
 
@@ -25,7 +23,7 @@ const kinds = (result: SafeResult): string[] => [...new Set(result.violations.ma
 const safely = (src: string, fmt?: Formatter, opts?: { checkIdempotence?: boolean }): SafeResult =>
   formatSafely(api, src, fmt, opts);
 
-suite(title('fail-safe: the happy path'), () => {
+describe('fail-safe: the happy path', () => {
   it('the null formatter passes every check', () => {
     const result = safely(SRC);
     expect(result.ok).toBe(true);
@@ -48,7 +46,7 @@ suite(title('fail-safe: the happy path'), () => {
   });
 });
 
-suite(title('fail-safe: check 1, token equivalence'), () => {
+describe('fail-safe: check 1, token equivalence', () => {
   it('a dropped code token is caught', () => {
     const result = safely(SRC, (s) => s.replace('int x; ', ''));
     expect(result.ok).toBe(false);
@@ -98,7 +96,7 @@ suite(title('fail-safe: check 1, token equivalence'), () => {
   });
 });
 
-suite(title('fail-safe: check 2, idempotence'), () => {
+describe('fail-safe: check 2, idempotence', () => {
   it('a formatter that never settles is caught', () => {
     const result = safely(SRC, (s) => s + '\n');
     expect(result.ok).toBe(false);
@@ -116,7 +114,7 @@ suite(title('fail-safe: check 2, idempotence'), () => {
   });
 });
 
-suite(title('fail-safe: check 3, parse errors'), () => {
+describe('fail-safe: check 3, parse errors', () => {
   // PLAN.md R10: `/*` becoming `/ *` turns a comment into code. Check 3 counts
   // the parser's syntax errors, not the lexer's.
   it('uncommenting a block by splitting its opener is caught', () => {
@@ -145,7 +143,7 @@ suite(title('fail-safe: check 3, parse errors'), () => {
   });
 });
 
-suite(title('fail-safe: the formatter itself failing'), () => {
+describe('fail-safe: the formatter itself failing', () => {
   it('a crash still returns the input', () => {
     const result = safely(SRC, () => {
       throw new Error('rule for `activity` is not written yet');
@@ -177,7 +175,7 @@ suite(title('fail-safe: the formatter itself failing'), () => {
   });
 });
 
-suite(title('fail-safe: the checks on their own'), () => {
+describe('fail-safe: the checks on their own', () => {
   it('check functions are usable directly', () => {
     expect(checkTokenEquivalence(api, SRC, SRC)).toEqual([]);
     expect(checkParseErrors(api, SRC, SRC)).toEqual([]);

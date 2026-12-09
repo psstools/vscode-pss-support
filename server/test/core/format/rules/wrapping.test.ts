@@ -6,16 +6,14 @@ import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { BreakMode, Construct, DEFAULT_STYLE, PackMode, Site, Spacing, Style } from '../../../../src/core/format/Style.js';
 import { formatSafely, verify } from '../../../../src/core/format/Verify.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-57`-`T-60` -- list line breaking (`S-16`) and its consumers (`S-17`),
  * ported from pssfmt `tests/test_wrapping.py`.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 
 const fmt = (src: string, style: Style = DEFAULT_STYLE): string => formatSource(api, src, { style });
@@ -29,7 +27,7 @@ const LONG = 'message(NONE, "a call the author wrapped, which joins past the wid
 // T-57 -- the engine
 // ---------------------------------------------------------------------------
 
-suite(title('wrapping: a list that fits does not move'), () => {
+describe('wrapping: a list that fits does not move', () => {
   it.each([
     ['two', 'f(a, b);'],
     ['three', 'f(a, b, c);'],
@@ -52,7 +50,7 @@ suite(title('wrapping: a list that fits does not move'), () => {
   });
 });
 
-suite(title('wrapping: a list that does not fit'), () => {
+describe('wrapping: a list that does not fit', () => {
   it(`every element breaks`, () => {
     expect(fmt(inFunction(LONG))).toBe(
       inFunction(
@@ -111,7 +109,7 @@ suite(title('wrapping: a list that does not fit'), () => {
 // T-59 -- the two options
 // ---------------------------------------------------------------------------
 
-suite(title('wrapping: the options'), () => {
+describe('wrapping: the options', () => {
   it(`bin pack packs`, () => {
     const out = fmt(inFunction(LONG), new Style({ packArguments: PackMode.BIN_PACK }));
     expect(out).not.toBe(fmt(inFunction(LONG)));
@@ -162,7 +160,7 @@ const WRAPPED_PROTOTYPE =
   'component c {\n    target function void check(\n        addr_handle_t  base,\n        bit[32]        nbytes,\n' +
   '        mem_pattern_e  pattern,\n        bit[32]        seed) {\n        int x;\n    }\n}\n';
 
-suite(title('wrapping: what the author wrote does not decide the output'), () => {
+describe('wrapping: what the author wrote does not decide the output', () => {
   it(`one line and four produce the same output`, () => {
     const one = inFunction(LONG);
     const many = inFunction(

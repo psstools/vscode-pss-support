@@ -19,13 +19,11 @@ import {
   type TokenLike,
   type Vocabulary,
 } from '../../../../src/core/format/rules/tokens.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /** `T-21` -- emitting tokens with computed spacing (ported from pssfmt `tests/test_tokens.py`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 /** The two attributes `mustSeparate` reads. */
 const tok = (text: string, typeName = 'ID'): TokenLike => ({ text, typeName });
@@ -36,7 +34,7 @@ const fmt = (src: string, style?: Style): string => formatSource(api, src, style
 // What the style decides
 // ---------------------------------------------------------------------------
 
-suite(title('tokens: normalisation'), () => {
+describe('tokens: normalisation', () => {
   it.each([
     ['already-canonical', 'import a::b;\n', 'import a::b;\n'],
     ['spaced-out', 'import  a :: b ;\n', 'import a::b;\n'],
@@ -63,7 +61,7 @@ suite(title('tokens: normalisation'), () => {
   });
 });
 
-suite(title('tokens: the gaps come from the style'), () => {
+describe('tokens: the gaps come from the style', () => {
   it('the inheritance colon follows its site', () => {
     const style = new Style({ spacingOverrides: { [Site.COLON_INHERITANCE]: new Spacing(0, 0) } });
     expect(fmt('struct s : base_s {}\n', style)).toBe('struct s:base_s {}\n');
@@ -118,7 +116,7 @@ describe('tokens: tokens never merge', () => {
   });
 });
 
-suite(title('tokens: tokens never merge (whole file)'), () => {
+describe('tokens: tokens never merge (whole file)', () => {
   // `ESCAPED_ID` runs to the next whitespace, so `\esc{` would be one token.
   it('an escaped identifier survives a zero gap style', () => {
     const style = new Style({ spacingOverrides: { [Site.BRACE_OPEN]: new Spacing(0, 0) } });
@@ -148,7 +146,7 @@ suite(title('tokens: tokens never merge (whole file)'), () => {
 // What it declines
 // ---------------------------------------------------------------------------
 
-suite(title('tokens: it declines rather than guesses'), () => {
+describe('tokens: it declines rather than guesses', () => {
   it.each([
     ['declaration', 'struct s : b {} // why\n'],
     ['import', 'package p {\n    import a::b; // why\n}\n'],
@@ -173,7 +171,7 @@ suite(title('tokens: it declines rather than guesses'), () => {
   });
 });
 
-suite(title('tokens: no token is ever lost'), () => {
+describe('tokens: no token is ever lost', () => {
   it.each([
     'import a::b;\n',
     'import  a :: * ;\n',
@@ -193,7 +191,7 @@ suite(title('tokens: no token is ever lost'), () => {
 });
 
 // `sitesAt` through its real consumer: the same token type comes out two ways in one span.
-suite(title('tokens: the caller can override a site'), () => {
+describe('tokens: the caller can override a site', () => {
   it('one token type two gaps', () => {
     expect(fmt('struct s {\n    int n = a--1;\n}\n')).toBe('struct s {\n    int n = a - -1;\n}\n');
   });
@@ -231,7 +229,7 @@ const IMPORT_VOCABULARY: Vocabulary = {
   TOK_SEMICOLON: Site.SEMICOLON,
 };
 
-suite(title('tokens: emitSpan'), () => {
+describe('tokens: emitSpan', () => {
   const ctxOf = (src: string, style: Style = DEFAULT_STYLE) => ({
     style,
     trivia: new TriviaMap(tokenize(api, src)),

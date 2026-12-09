@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { DEFAULT_STYLE } from '../../../../src/core/format/Style.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-45` -- the commitments, pinned as behaviour rather than as prose (ported
@@ -12,9 +12,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * could plausibly *acquire* a behaviour `docs/style.rst` rules out.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 
 const fmt = (src: string): string => formatSource(api, src);
@@ -23,7 +21,7 @@ const fmt = (src: string): string => formatSource(api, src);
 // S-2 -- a body is never collapsed onto one line
 // ---------------------------------------------------------------------------
 
-suite(title('commitments: a body is never collapsed'), () => {
+describe('commitments: a body is never collapsed', () => {
   it('a one item constraint block opens out', () => {
     expect(fmt('component c {\n    action a {\n        constraint x { a == b; }\n    }\n}\n')).toBe(
       'component c {\n    action a {\n        constraint x {\n            a == b;\n        }\n    }\n}\n',
@@ -49,7 +47,7 @@ suite(title('commitments: a body is never collapsed'), () => {
   });
 });
 
-suite(title('commitments: the enum exception is not a contradiction'), () => {
+describe('commitments: the enum exception is not a contradiction', () => {
   it('a bare name enum stays on one line', () => {
     expect(fmt('package p {\n    enum e { A, B }\n}\n')).toBe('package p {\n    enum e { A, B }\n}\n');
   });

@@ -3,13 +3,11 @@ import { describe, it, expect } from 'vitest';
 
 import { parse, tokenize, type CstApi, type Token } from '../../../src/core/format/Cst.js';
 import { Comment, DEFAULT_MAX_BLANK_LINES, Trivia, TriviaMap } from '../../../src/core/format/Trivia.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
 /** `T-3` -- section 3.1 comment attachment (ported from pssfmt `tests/trivia/`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const tmap = (src: string, maxBlankLines?: number): TriviaMap =>
   new TriviaMap(tokenize(api, src), maxBlankLines);
@@ -60,7 +58,7 @@ function assertPartitionsTheStream(tm: TriviaMap): void {
   expect(seen.map((t) => t.text).join('')).toBe(tm.stream.text);
 }
 
-suite(title('trivia: attachment'), () => {
+describe('trivia: attachment', () => {
   it('a same-line comment trails the preceding token', () => {
     const tm = tmap('int x; // why\nint y;\n');
     expect(texts(byText(tm, ';').trailing)).toEqual(['// why\n']);
@@ -170,7 +168,7 @@ suite(title('trivia: attachment'), () => {
   });
 });
 
-suite(title('trivia: blank lines'), () => {
+describe('trivia: blank lines', () => {
   it.each([
     [' ', 0],
     ['\n', 0],
@@ -242,7 +240,7 @@ suite(title('trivia: blank lines'), () => {
   });
 });
 
-suite(title('trivia: dangling'), () => {
+describe('trivia: dangling', () => {
   it('a trailing comment at end of file dangles', () => {
     const tm = tmap('component c { }\n// afterthought\n');
     expect(texts(tm.eof.leading)).toEqual(['// afterthought\n']);
@@ -334,7 +332,7 @@ const SOURCES: Record<string, string> = {
 };
 const CASES = Object.entries(SOURCES);
 
-suite(title('trivia: partition'), () => {
+describe('trivia: partition', () => {
   it.each(CASES)('the map partitions the stream: %s', (_name, src) => {
     assertPartitionsTheStream(tmap(src));
   });
@@ -378,7 +376,7 @@ suite(title('trivia: partition'), () => {
   });
 });
 
-suite(title('trivia: code positions'), () => {
+describe('trivia: code positions', () => {
   const SRC = 'component c { // note\n    int a; /* x */ int b;\n}\n';
 
   it('codeIndices is built once', () => {

@@ -17,13 +17,11 @@ import {
   formatSource,
   type Builder,
 } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /** `T-17` -- rule dispatch and its fallback (ported from pssfmt `tests/test_rules.py`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 /** What `REGISTRY` holds with every rule module ported (pssfmt's `SHIPPED`). */
 const SHIPPED_SO_FAR = new Set([
@@ -104,7 +102,7 @@ const noop: Builder = () => text('');
 const fake = (fields: { isError: boolean; ruleName: string; startToken: number; stopToken: number }): CstNode =>
   ({ isRule: true, children: [], ...fields }) as unknown as CstNode;
 
-suite(title('rules: the empty rule set changes nothing'), () => {
+describe('rules: the empty rule set changes nothing', () => {
   it.each(SAMPLE_CASES)('output is the input [%s]', (_id, src) => {
     expect(formatSource(api, src, { registry: new RuleRegistry() })).toBe(finish(src, DEFAULT_STYLE));
   });
@@ -129,7 +127,7 @@ function context(src: string, registry: RuleRegistry) {
   return { tree, ctx: new BuildContext({ style: DEFAULT_STYLE, trivia, registry }) };
 }
 
-suite(title('rules: dispatch'), () => {
+describe('rules: dispatch', () => {
   it('a registered builder is used', () => {
     const reg = new RuleRegistry();
     const rootRule = parse(api, SAMPLES.package).root!.ruleName;
@@ -198,7 +196,7 @@ describe('rules: the registry', () => {
   });
 });
 
-suite(title('rules: error nodes are never formatted'), () => {
+describe('rules: error nodes are never formatted', () => {
   it('a builder is not called for an error node', () => {
     const reg = new RuleRegistry();
     const calls: CstNode[] = [];
@@ -220,7 +218,7 @@ suite(title('rules: error nodes are never formatted'), () => {
   });
 });
 
-suite(title('rules: verbatim spans'), () => {
+describe('rules: verbatim spans', () => {
   it('a node reproduces its own source exactly', () => {
     const src = SAMPLES['component with a member'];
     const { tree, ctx } = context(src, new RuleRegistry());
@@ -262,7 +260,7 @@ suite(title('rules: verbatim spans'), () => {
   });
 });
 
-suite(title('rules: the fail-safe still wraps'), () => {
+describe('rules: the fail-safe still wraps', () => {
   it('formatSafely accepts the rule formatter', () => {
     const src = SAMPLES['component with a member'];
     const result = formatSafely(api, src, (s) => formatSource(api, s, { registry: new RuleRegistry() }));

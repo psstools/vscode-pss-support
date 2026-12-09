@@ -8,7 +8,7 @@ import { emitNull } from '../../../src/core/format/Null.js';
 import { formatSafely, verify } from '../../../src/core/format/Verify.js';
 import { formatDocument, formatWithRules } from '../../../src/core/services/FormatterService.js';
 import { applyTextEdits } from '../../helpers/TestProject.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
 /**
  * `P1-2` over the vendored corpus: the null formatter reproduces every file,
@@ -18,13 +18,11 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
  *
  * Files with syntax errors are included on purpose: the null formatter must
  * round-trip them too, and the fail-safe only requires "no new errors". With
- * the dev parser one file has them: `lexical/operators.pss` (10, operator
+ * pssparser 3.8.0 one file has them: `lexical/operators.pss` (10, operator
  * soup the grammar does not fully accept). It still passes every check here.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORPUS = join(HERE, '../../fixtures/corpus');
@@ -41,7 +39,7 @@ function corpusFiles(dir: string = CORPUS): string[] {
 
 const files = corpusFiles().map((path) => [relative(CORPUS, path), path] as const);
 
-suite(title('null formatter over the corpus'), () => {
+describe('null formatter over the corpus', () => {
   it('finds the corpus', () => {
     expect(files.length).toBeGreaterThan(90);
   });
@@ -63,7 +61,7 @@ suite(title('null formatter over the corpus'), () => {
 
 // The editor's Format command over the corpus: the rules' output passes the fail-safe (so the
 // whitespace-only fallback is never what the user gets), and formatting again changes nothing.
-suite(title('Format command over the corpus'), () => {
+describe('Format command over the corpus', () => {
   it.each(files)('%s is accepted by the fail-safe and idempotent', (_name, path) => {
     const src = readFileSync(path, 'utf-8');
     const safe = formatWithRules(api, src);

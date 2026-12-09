@@ -9,9 +9,9 @@ import type { CstApi } from '../../../src/core/format/Cst.js';
 import { AlignMode, GroupBoundary } from '../../../src/core/format/layout/align.js';
 import { formatSource } from '../../../src/core/format/rules/index.js';
 import { BraceMode, DEFAULT_STYLE, LineEnding, SemicolonMode, Style } from '../../../src/core/format/Style.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
-const api = (await loadDevCstApi()) as CstApi;
+const api: CstApi = cstApi;
 
 type Table = Record<string, unknown>;
 
@@ -74,9 +74,7 @@ describe('config: every option does something', () => {
     it.skip(`setting ${key} changes the output (${reason})`, () => {});
   }
   const live = PROBES.filter((p) => !(p[0] in PENDING_PROBES));
-  const probe = api ? it.each(live) : it.skip.each(live);
-  const skipped = api ? '' : ` (skipped: ${DEV_PARSER_SKIP_REASON})`;
-  probe(`setting %s changes the output${skipped}`, (key, table, src, shared) => {
+  it.each(live)(`setting %s changes the output`, (key, table, src, shared) => {
     const base = formatSource(api, src, { style: parse(shared) });
     const changed = formatSource(api, src, { style: parse({ ...shared, ...table }) });
     expect(changed, `\`${key}\` is accepted by the schema and changes nothing`).not.toBe(base);

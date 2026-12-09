@@ -17,13 +17,11 @@ import { formatNull } from '../../../src/core/format/Null.js';
 import { DEFAULT_STYLE, LineEnding as StyleLineEnding } from '../../../src/core/format/Style.js';
 import { formatSource } from '../../../src/core/format/rules/index.js';
 import { formatSafely, verify } from '../../../src/core/format/Verify.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
 /** `T-31` -- the emit boundary (ported from pssfmt `tests/test_finish.py`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const CRLF = '\r\n';
 const LF = '\n';
@@ -42,7 +40,7 @@ const nullThenFinish =
   (src: string): string =>
     finish(formatNull(api, src).text, o, src);
 
-suite(title('finish: what the tail was doing'), () => {
+describe('finish: what the tail was doing', () => {
   // The engine emits LF for every line it composes and the copied tail kept its CRLF.
   it('a CRLF file does not come back with two kinds of line ending', () => {
     const out = formatSource(api, `component a {${CRLF}    int x;${CRLF}}${CRLF}`);
@@ -123,7 +121,7 @@ describe('finish: line endings', () => {
   });
 });
 
-suite(title('finish: line endings, with the parser'), () => {
+describe('finish: line endings, with the parser', () => {
   it('detection agrees whether given text or tokens', () => {
     for (const src of ['component a {\r\n}\r\n', 'component a {\n}\n', 'component a {}']) {
       expect(detectLineEnding(src)).toBe(detectLineEnding(tokenize(api, src)));
@@ -232,7 +230,7 @@ describe('finish: the properties that make it safe to run on every file', () => 
   });
 });
 
-suite(title('finish: the properties that need the parser'), () => {
+describe('finish: the properties that need the parser', () => {
   // `finish` rewrites `\r\n`, and one inside a literal is part of a token.
   it.each(grid)('it only ever moves whitespace: %s', (_name, src, o) => {
     expect(verify(api, src, finish(src, o, src))).toEqual([]);

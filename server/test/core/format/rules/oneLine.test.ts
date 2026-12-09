@@ -6,7 +6,7 @@ import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { DEFAULT_STYLE, Style } from '../../../../src/core/format/Style.js';
 import { formatSafely } from '../../../../src/core/format/Verify.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * A branch the author wrote on one line stays on one line (ported from pssfmt
@@ -15,9 +15,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * `if`/`else` chain is kept whole or opened whole, and opens out past `printWidth`.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 
 const fmt = (src: string, style: Style = DEFAULT_STYLE): string => formatSource(api, src, { style });
@@ -36,7 +34,7 @@ const inConstraint = (...lines: string[]): string =>
   lines.map((l) => `            ${l}\n`).join('') +
   '        }\n    }\n}\n';
 
-suite(title('oneLine: procedural'), () => {
+describe('oneLine: procedural', () => {
   // Split from pssfmt's one parametrized test: the already-canonical cases pass today.
   it.each([
     ['if-else', 'if (n > 0) { n = 0; } else { n = 1; }', 'if (n > 0) { n = 0; } else { n = 1; }'],
@@ -131,7 +129,7 @@ suite(title('oneLine: procedural'), () => {
   });
 });
 
-suite(title('oneLine: activity'), () => {
+describe('oneLine: activity', () => {
   it('kept', () => {
     const src = inActivity(
       'if (x == 1)      { do a; }',
@@ -149,7 +147,7 @@ suite(title('oneLine: activity'), () => {
   });
 });
 
-suite(title('oneLine: constraint'), () => {
+describe('oneLine: constraint', () => {
   it('kept', () => {
     const src = inConstraint('if (x == 1) { x < 2; } else { x > 3; }', 'foreach (arr[i]) { arr[i] < 5; }');
     expect(fmt(src)).toBe(src);
@@ -162,7 +160,7 @@ suite(title('oneLine: constraint'), () => {
 });
 
 // A comment after a branch's `}` is that row's trailing comment, and its column is inferred.
-suite(title('oneLine: trailing comments'), () => {
+describe('oneLine: trailing comments', () => {
   it('an aligned comment column is kept', () => {
     const src = inFunction(
       'if (n == 1) { n = 0; }      // case 1',
@@ -215,7 +213,7 @@ const CHAIN = [
   '}',
 ];
 
-suite(title('oneLine: comment column across constructs'), () => {
+describe('oneLine: comment column across constructs', () => {
   it('an aligned column is kept', () => {
     const src = inFunction(...CHAIN);
     expect(fmt(src)).toBe(src);
@@ -259,7 +257,7 @@ suite(title('oneLine: comment column across constructs'), () => {
 });
 
 // Comments the author lined up stay lined up when the code in front of them is not a table.
-suite(title('oneLine: comment column over differing code'), () => {
+describe('oneLine: comment column over differing code', () => {
   it('fields', () => {
     const src = 'component c {\n    int a;          // first\n    bit[8] bb;      // second\n}\n';
     expect(fmt(src)).toBe(src);

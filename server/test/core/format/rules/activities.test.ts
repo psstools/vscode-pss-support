@@ -6,7 +6,7 @@ import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { Site, Spacing, Style } from '../../../../src/core/format/Style.js';
 import { verify } from '../../../../src/core/format/Verify.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-25` -- activities and `extend` (`P3-6`). The corpus says the centerpiece
@@ -16,9 +16,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * none).
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const fmt = (src: string, style?: Style): string => formatSource(api, src, style ? { style } : {});
 
@@ -28,7 +26,7 @@ const override = (overrides: Partial<Record<Site, Spacing>>): Style => new Style
 const inActivity = (...body: string[]): string =>
   `component c {\n    action a {\n        activity {\n${body.map((b) => `            ${b}\n`).join('')}        }\n    }\n}\n`;
 
-suite(title('activities: traversals are the common case'), () => {
+describe('activities: traversals are the common case', () => {
   // 83 of the corpus's ~120 activity nodes, in 13 files, none multi-line.
   it('a bare traversal', () => {
     expect(fmt(inActivity('fill ;'))).toBe(inActivity('fill;'));
@@ -53,7 +51,7 @@ suite(title('activities: traversals are the common case'), () => {
   });
 });
 
-suite(title('activities: a block is a declaration body with a different keyword'), () => {
+describe('activities: a block is a declaration body with a different keyword', () => {
   // 29 of 29 activity blocks write exactly one space before `{` (`Site.BRACE_OPEN`).
   it.each(['parallel', 'schedule', 'select'])('the keyword blocks [%s]', (keyword) => {
     const src = inActivity(`${keyword}{ a ; b ; }`);
@@ -79,7 +77,7 @@ suite(title('activities: a block is a declaration body with a different keyword'
   });
 });
 
-suite(title('activities: binds keep their column'), () => {
+describe('activities: binds keep their column', () => {
   // The seam is the start of `activity_bind_item_or_list`, a node boundary.
   it('an aligned bind block survives', () => {
     const src = inActivity('bind fill_copy.blk  copy.src;', 'bind copy.dst       chk.blk;');
@@ -103,7 +101,7 @@ suite(title('activities: binds keep their column'), () => {
   });
 });
 
-suite(title('activities: it declines rather than guesses'), () => {
+describe('activities: it declines rather than guesses', () => {
   it('an inline constraint declines', () => {
     // `TOK_WITH`/`TOK_LCBRACE` are absent from the vocabulary.
     const src = inActivity('do step with { id == ri; };');
@@ -139,7 +137,7 @@ suite(title('activities: it declines rather than guesses'), () => {
   });
 });
 
-suite(title('activities: the iterator colon'), () => {
+describe('activities: the iterator colon', () => {
   // `T-48` -- `S-5`. `repeat (i : 4)`, spaced; argued, not measured.
   it.each([
     ['canonical', 'repeat (ri : 4) {'],
@@ -174,7 +172,7 @@ suite(title('activities: the iterator colon'), () => {
   });
 });
 
-suite(title('activities: the label colon'), () => {
+describe('activities: the label colon', () => {
   // `T-49` -- `S-6`. `a : do step;`. This decided nothing; it granted standing.
   it.each([
     ['c-style', 'a: do step;'],
@@ -227,7 +225,7 @@ suite(title('activities: the label colon'), () => {
   });
 });
 
-suite(title('activities: no token is ever lost'), () => {
+describe('activities: no token is ever lost', () => {
   it.each([
     'fill;',
     'do mem_c::fill_a;',
@@ -246,7 +244,7 @@ suite(title('activities: no token is ever lost'), () => {
   });
 });
 
-suite(title('activities: the gaps come from the style'), () => {
+describe('activities: the gaps come from the style', () => {
   it("the brace gap is the style's", () => {
     const style = override({ [Site.BRACE_OPEN]: new Spacing(3, 0) });
     expect(fmt(inActivity('parallel { a; }'), style)).toContain('parallel   {');
@@ -263,7 +261,7 @@ suite(title('activities: the gaps come from the style'), () => {
   });
 });
 
-suite(title('activities: extend is a body like any other'), () => {
+describe('activities: extend is a body like any other', () => {
   it('a component extension', () => {
     const src = 'extend  component   pss_top{\n int x ;\n}\n';
     expect(fmt(src)).toBe('extend component pss_top {\n    int x;\n}\n');
@@ -286,7 +284,7 @@ suite(title('activities: extend is a body like any other'), () => {
   });
 });
 
-suite(title('activities: extend made the alignment gap visible'), () => {
+describe('activities: extend made the alignment gap visible', () => {
   it('an aligned flow field block survives', () => {
     const src =
       'extend component c {\n' +
@@ -314,7 +312,7 @@ suite(title('activities: extend made the alignment gap visible'), () => {
   });
 });
 
-suite(title('activities: constraint columns survive too'), () => {
+describe('activities: constraint columns survive too', () => {
   it('an aligned constraint block survives', () => {
     const src =
       'component c {\n    action a {\n        constraint copy_c {\n' +

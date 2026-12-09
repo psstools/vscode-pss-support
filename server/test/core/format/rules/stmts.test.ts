@@ -9,13 +9,11 @@ import { TriviaMap } from '../../../../src/core/format/Trivia.js';
 import { verify } from '../../../../src/core/format/Verify.js';
 import { BuildContext, formatSource } from '../../../../src/core/format/rules/index.js';
 import { FIELD_RULES, columnStops } from '../../../../src/core/format/rules/stmts.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /** `T-22` -- field declarations and column alignment (ported from pssfmt `tests/test_stmts.py`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const RULES = [...FIELD_RULES, 'object_bind_stmt'];
 
@@ -26,7 +24,7 @@ const inStruct = (...body: string[]): string => `struct s {\n${body.map((b) => `
 const zeroEverywhere = (): Style =>
   new Style({ spacingOverrides: Object.fromEntries(Object.values(Site).map((site) => [site, new Spacing(0, 0)])) });
 
-suite(title('stmts: normalisation'), () => {
+describe('stmts: normalisation', () => {
   it.each([
     ['modifiers', 'rand  bit en ;', 'rand bit en;'],
     ['width', 'bit [ 64 ] addr ;', 'bit[64] addr;'],
@@ -55,7 +53,7 @@ suite(title('stmts: normalisation'), () => {
   });
 });
 
-suite(title('stmts: the gaps come from the style'), () => {
+describe('stmts: the gaps come from the style', () => {
   it('the assignment gap follows its site', () => {
     const style = new Style({ spacingOverrides: { [Site.ASSIGN]: new Spacing(0, 0) } });
     expect(fmt(inStruct('int n = 8;'), style)).toBe(inStruct('int n=8;'));
@@ -72,7 +70,7 @@ suite(title('stmts: the gaps come from the style'), () => {
   });
 });
 
-suite(title('stmts: it declines rather than guesses'), () => {
+describe('stmts: it declines rather than guesses', () => {
   it.each([
     ['inline-constraint', 'rand int in [1..4] n;'],
     ['aggregate', 'array<bit[8], 3> sizes = {1, 2, 3};'],
@@ -105,7 +103,7 @@ suite(title('stmts: it declines rather than guesses'), () => {
 const ALIGNED = inStruct('bit[8]  addr;', 'bit[32] data;', 'bit     valid;');
 const RAGGED = inStruct('bit[8] addr;', 'bit[32]   data;', 'bit valid;');
 
-suite(title('stmts: hand-built tables survive'), () => {
+describe('stmts: hand-built tables survive', () => {
   it('an aligned block is reproduced byte for byte', () => {
     expect(fmt(ALIGNED)).toBe(ALIGNED);
   });
@@ -155,7 +153,7 @@ suite(title('stmts: hand-built tables survive'), () => {
   });
 });
 
-suite(title('stmts: column stops'), () => {
+describe('stmts: column stops', () => {
   const stops = (src: string): readonly number[] => {
     const tree = parse(api, src);
     const ctx = new BuildContext({ style: DEFAULT_STYLE, trivia: new TriviaMap(tree.tokens) });
@@ -169,7 +167,7 @@ suite(title('stmts: column stops'), () => {
   it('a rule with no declarator has none', () => expect(stops('component c {\n    bind chan_p *;\n}\n')).toEqual([]));
 });
 
-suite(title('stmts: no token is ever lost'), () => {
+describe('stmts: no token is ever lost', () => {
   it.each([
     inStruct('rand bit[64] addr;'),
     inStruct('static const int N = 8;'),

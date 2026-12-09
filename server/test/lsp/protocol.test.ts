@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { applyTextEdits } from '../helpers/TestProject.js';
 import {
   DidChangeTextDocumentNotification,
   DidCloseTextDocumentNotification,
@@ -177,7 +178,7 @@ describe('LSP protocol', () => {
     }) as TextEdit[];
 
     expect(edits.length).toBeGreaterThan(0);
-    expect(edits[0].newText).toContain('    int a;');
+    expect(applyTextEdits('component c {\n int a;\n}', edits)).toBe('component c {\n    int a;\n}\n');
   });
 
   it('reflects an edit in the very next request', async () => {

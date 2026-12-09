@@ -6,7 +6,7 @@ import { parse, type CstApi } from '../../../src/core/format/Cst.js';
 import { verify } from '../../../src/core/format/Verify.js';
 import { formatSource } from '../../../src/core/format/rules/index.js';
 import { TestProject, applyTextEdits } from '../../helpers/TestProject.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../format/devParser.js';
+import { cstApi } from '../format/cstApi.js';
 
 /**
  * pssfmt's own golden cases (plan Step 6, items 6c/6d).
@@ -27,7 +27,7 @@ function read(name: string, file: 'input.pss' | 'expected.pss'): string {
   return readFileSync(join(GOLDEN, name, file), 'utf8');
 }
 
-const api = (await loadDevCstApi()) as CstApi;
+const api: CstApi = cstApi;
 
 /** Cases that need rules not ported yet, with the reason they are skipped. */
 const PENDING: Record<string, string> = {};
@@ -52,18 +52,18 @@ describe('pssfmt goldens', () => {
       it(name, () => {
         const source = read(name, 'input.pss');
         const p = TestProject.fromFiles({ 'a.pss': source });
-        const once = applyTextEdits(source, p.format('a.pss'));
+        const once = applyTextEdits(source, p.format('a.pss', null));
         expect(trimmedLines(once)).toEqual(trimmedLines(source));
       });
     }
   });
 
-  // The editor's Format command (whitespace pass, then the rules, behind the fail-safe) with the
-  // dev parser's CST API. The index still parses with the released parser, which must accept the file.
+  // The editor's Format command (whitespace pass, then the rules, behind the fail-safe). The index
+  // must accept the file, or Format refuses it.
   const EDITOR_PENDING: Record<string, string> = {
     tier1_expressions: "pssparser 3.7.2 rejects `a<<2 | b>>1` (expected ';'), so Format refuses the file",
   };
-  (api ? describe : describe.skip)(`Format command matches pssfmt${api ? '' : ` (skipped: ${DEV_PARSER_SKIP_REASON})`}`, () => {
+  describe(`Format command matches pssfmt`, () => {
     for (const name of CASES) {
       const pending = PENDING[name] ?? PENDING_MATCH[name] ?? EDITOR_PENDING[name];
       (pending ? it.skip : it)(`${name}${pending ? ` (${pending})` : ''}`, () => {
@@ -76,8 +76,7 @@ describe('pssfmt goldens', () => {
   // pssfmt's own `tests/test_golden.py`, run on the ported rules directly (default style, no
   // per-case config): the output matches, the expected file is a fixed point, and the expected
   // file says what the input said (semicolons may drop, as at the default style).
-  const suite = api ? describe : describe.skip;
-  suite(`formatSource matches pssfmt${api ? '' : ` (skipped: ${DEV_PARSER_SKIP_REASON})`}`, () => {
+  describe(`formatSource matches pssfmt`, () => {
     for (const name of CASES) {
       const pending = PENDING[name];
       const test = pending ? it.skip : it;

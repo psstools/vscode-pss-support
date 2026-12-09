@@ -6,7 +6,7 @@ import { Construct, DEFAULT_STYLE, SemicolonMode, Style } from '../../../../src/
 import { verify } from '../../../../src/core/format/Verify.js';
 import { tiles } from '../../../../src/core/format/rules/decls.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-19` -- Tier 1 declarations and their bodies (`P3-2`), ported from pssfmt
@@ -14,9 +14,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * brace placement, where members go, blank lines, and -- most of all -- comments.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const fmt = (src: string, style: Style = DEFAULT_STYLE): string => formatSource(api, src, { style });
 
@@ -31,7 +29,7 @@ function roundtrips(src: string, style: Style = DEFAULT_STYLE): void {
 // Structure
 // ---------------------------------------------------------------------------
 
-suite(title('tier1: braces'), () => {
+describe('tier1: braces', () => {
   it('a body breaks and members are indented', () => {
     expect(fmt('package p { struct s {} }\n')).toBe('package p {\n    struct s {}\n}\n');
   });
@@ -65,7 +63,7 @@ suite(title('tier1: braces'), () => {
   });
 });
 
-suite(title('tier1: indentation comes from the style'), () => {
+describe('tier1: indentation comes from the style', () => {
   it('indent width is honoured', () => {
     const out = fmt('package p { struct s { int x; } }\n', new Style({ indentWidth: 2 }));
     expect(out).toBe('package p {\n  struct s {\n    int x;\n  }\n}\n');
@@ -88,7 +86,7 @@ suite(title('tier1: indentation comes from the style'), () => {
   });
 });
 
-suite(title('tier1: blank lines'), () => {
+describe('tier1: blank lines', () => {
   it('a blank line between members is kept', () => {
     roundtrips('package p {\n    struct a {}\n\n    struct b {}\n}\n');
   });
@@ -119,7 +117,7 @@ suite(title('tier1: blank lines'), () => {
   });
 });
 
-suite(title('tier1: nothing is reordered'), () => {
+describe('tier1: nothing is reordered', () => {
   it('members keep their order', () => {
     const src = 'package p {\n    struct z {}\n    struct a {}\n    struct m {}\n}\n';
     const lines = fmt(src).split('\n').slice(0, -1);
@@ -131,7 +129,7 @@ suite(title('tier1: nothing is reordered'), () => {
 // Comments -- where the data loss lives
 // ---------------------------------------------------------------------------
 
-suite(title('tier1: comments'), () => {
+describe('tier1: comments', () => {
   it('a comment above a member stays above it', () => {
     roundtrips('package p {\n    // why\n    struct s {}\n}\n');
   });
@@ -184,7 +182,7 @@ suite(title('tier1: comments'), () => {
   });
 });
 
-suite(title('tier1: payloads are never moved'), () => {
+describe('tier1: payloads are never moved', () => {
   it('a target template body is untouched', () => {
     const src = 'component c {\n    exec body C = """\ndo_it();\n""";\n}\n';
     expect(fmt(src)).toContain('\ndo_it();\n');
@@ -195,7 +193,7 @@ suite(title('tier1: payloads are never moved'), () => {
 // Bailing out
 // ---------------------------------------------------------------------------
 
-suite(title('tier1: it declines rather than guesses'), () => {
+describe('tier1: it declines rather than guesses', () => {
   it.each([
     ['lone backslash', 'component c {\n    int x = 1;\n    \\\n}\n'],
     ['unclosed string', 'package p {\n    string s = "never closed;\n    int x = 1;\n}\n'],
@@ -239,7 +237,7 @@ describe('tier1: members must tile the body', () => {
   });
 });
 
-suite(title('tier1: no token is ever lost'), () => {
+describe('tier1: no token is ever lost', () => {
   it.each([
     ['stray semicolon', 'package p {\n    struct s {}\n    ;\n}\n'],
     ['annotation', 'package p {\n    @foo struct s {}\n}\n'],
@@ -252,7 +250,7 @@ suite(title('tier1: no token is ever lost'), () => {
   });
 });
 
-suite(title('tier1: the trailing comment floor'), () => {
+describe('tier1: the trailing comment floor', () => {
   const RAGGED = 'component a {\n    int x; // one\n    int yy;   // two\n}\n';
   const ALIGNED = 'component a {\n    int x;   // one\n    int yy;  // two\n}\n';
 

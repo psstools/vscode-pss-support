@@ -6,7 +6,7 @@ import { DEFAULT_STYLE, Site, Spacing, type Style } from '../../../../src/core/f
 import { verify } from '../../../../src/core/format/Verify.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
 import { floorGap, mustSeparate } from '../../../../src/core/format/rules/tokens.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-29` -- escaped identifiers (`P3-10`, section 4.4), ported from pssfmt
@@ -18,9 +18,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * consult is not a floor, so the sites are enumerated below.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 
 /** Every gap the rules can reach configured to zero, so a floor cannot hide behind the default. */
@@ -49,7 +47,7 @@ function assertSafe(src: string, style: Style = DEFAULT_STYLE): string {
 // What the lexer actually does
 // ---------------------------------------------------------------------------
 
-suite(title('escaped: the lexical facts'), () => {
+describe('escaped: the lexical facts', () => {
   it.each([
     '{', '}', '(', ')', '[', ']', ';', ',', '.', ':', '=', '+', '-', '*',
     '/', '<', '>', '&', '|', '!', '?', '@', '#', '%', '^', '~', '$',
@@ -105,7 +103,7 @@ describe('escaped: the floor', () => {
 // Every place two tokens are written next to each other
 // ---------------------------------------------------------------------------
 
-suite(title('escaped: every composition site'), () => {
+describe('escaped: every composition site', () => {
   it('emit span', () => {
     const out = assertSafe('package p {\n    struct s {\n        int \\x ;\n    }\n}\n', TIGHT);
     expect(out).toContain('\\x ;');
@@ -135,7 +133,7 @@ suite(title('escaped: every composition site'), () => {
 // The identifier in each position the rules can put it
 // ---------------------------------------------------------------------------
 
-suite(title('escaped: in every position'), () => {
+describe('escaped: in every position', () => {
   it.each([
     'package \\p {\n    struct s {\n        int x;\n    }\n}\n',
     'package p {\n    component \\c {\n        int x;\n    }\n}\n',
@@ -155,7 +153,7 @@ suite(title('escaped: in every position'), () => {
   });
 });
 
-suite(title('escaped: the ones that look like other syntax'), () => {
+describe('escaped: the ones that look like other syntax', () => {
   it.each([
     '\\busa+index', '\\-clock', '\\***error-condition***', '\\net1/\\net2',
     '\\{a,b}', '\\a*(b+c)', '\\cpu3', '\\a;b', '\\//not-a-comment',
@@ -171,7 +169,7 @@ suite(title('escaped: the ones that look like other syntax'), () => {
 // Line breaking
 // ---------------------------------------------------------------------------
 
-suite(title('escaped: breaking'), () => {
+describe('escaped: breaking', () => {
   const name = '\\a-very-long-escaped-identifier-name';
   const src = `package p {\n    struct s {\n        int x = ${name} + ${name} + ${name};\n    }\n}\n`;
 
@@ -194,7 +192,7 @@ suite(title('escaped: breaking'), () => {
 // The corpus
 // ---------------------------------------------------------------------------
 
-suite(title('escaped: the corpus sample'), () => {
+describe('escaped: the corpus sample', () => {
   it('the fields are formatted and still spaced', () => {
     const src = 'package p {\n    struct s {\n        int \\busa+index    ;\n        int \\-clock ;\n    }\n}\n';
     const out = assertSafe(src);

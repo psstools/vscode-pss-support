@@ -4,13 +4,11 @@ import { describe, it, expect } from 'vitest';
 
 import { parse, type CstApi } from '../../../src/core/format/Cst.js';
 import { emitNull, formatNull } from '../../../src/core/format/Null.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
 /** `P1-2` -- the null formatter reproduces its input (ported from pssfmt `tests/null/`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const SOURCES: Record<string, string> = {
   empty: '',
@@ -39,7 +37,7 @@ const SOURCES: Record<string, string> = {
 };
 const cases = Object.entries(SOURCES);
 
-suite(title('null formatter: the round trip'), () => {
+describe('null formatter: the round trip', () => {
   it.each(cases)('the output is the input: %s', (_name, src) => {
     expect(formatNull(api, src).text).toBe(src);
   });

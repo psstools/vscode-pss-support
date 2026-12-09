@@ -6,7 +6,7 @@ import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { DEFAULT_STYLE } from '../../../../src/core/format/Style.js';
 import { verify } from '../../../../src/core/format/Verify.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-28` -- the escape hatches (`P3-9`, section 5.3), ported from pssfmt
@@ -14,9 +14,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * is a byte comparison against a region of the input.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 
 /** A member the formatter would certainly rewrite if it were allowed to. */
@@ -32,7 +30,7 @@ function assertSafe(src: string): string {
   return out;
 }
 
-suite(title('hatches: what counts as a directive'), () => {
+describe('hatches: what counts as a directive', () => {
   it('prose about the formatter does not disable the formatter', () => {
     const src = `component c {\n    // we should turn pssfmt off for this table\n    ${TABLE}\n}\n`;
     expect(assertSafe(src)).not.toContain(TABLE);
@@ -43,7 +41,7 @@ suite(title('hatches: what counts as a directive'), () => {
 // off / on
 // ---------------------------------------------------------------------------
 
-suite(title('hatches: off and on'), () => {
+describe('hatches: off and on', () => {
   it('the region is reproduced byte for byte', () => {
     const src = `component c {\n    // pssfmt off\n    ${TABLE}\n    // pssfmt on\n    ${TABLE}\n}\n`;
     const out = assertSafe(src);
@@ -92,7 +90,7 @@ suite(title('hatches: off and on'), () => {
   });
 });
 
-suite(title('hatches: blank lines inside a region'), () => {
+describe('hatches: blank lines inside a region', () => {
   it('a blank run inside the region survives the clamp', () => {
     const region = '    struct a { bit[8]  x; }\n\n\n\n    struct b { bit[8]  y; }\n';
     const src = `component c {\n    // pssfmt off\n${region}    // pssfmt on\n}\n`;
@@ -107,7 +105,7 @@ suite(title('hatches: blank lines inside a region'), () => {
   });
 });
 
-suite(title('hatches: the one thing that is not byte exact'), () => {
+describe('hatches: the one thing that is not byte exact', () => {
   it('the interior keeps its columns under a different indent width', () => {
     const src = 'component c {\n    // pssfmt off\n    struct a {\n        bit[8]  x;   bit[8]  y;\n    }\n    // pssfmt on\n}\n';
     const out = formatSource(api, src, { style: DEFAULT_STYLE.evolve({ indentWidth: 8 }) });
@@ -126,7 +124,7 @@ suite(title('hatches: the one thing that is not byte exact'), () => {
 // ignore
 // ---------------------------------------------------------------------------
 
-suite(title('hatches: ignore'), () => {
+describe('hatches: ignore', () => {
   it('it skips exactly one construct', () => {
     const src = `component c {\n    // pssfmt ignore\n    ${TABLE}\n    ${TABLE}\n}\n`;
     expect(count(assertSafe(src), TABLE), '`ignore` covered more than one construct').toBe(1);
@@ -155,7 +153,7 @@ suite(title('hatches: ignore'), () => {
 // The malformed cases -- section 5.3's real user
 // ---------------------------------------------------------------------------
 
-suite(title('hatches: the ugly cases'), () => {
+describe('hatches: the ugly cases', () => {
   it('off with no on protects to the end of the file', () => {
     const src = `component c {\n    // pssfmt off\n    ${TABLE}\n    ${TABLE}\n}\n`;
     expect(count(assertSafe(src), TABLE)).toBe(2);

@@ -6,7 +6,7 @@ import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { Style } from '../../../../src/core/format/Style.js';
 import { formatSafely } from '../../../../src/core/format/Verify.js';
 import { REGISTRY, formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-36` -- function bodies (`P3-11`).
@@ -17,14 +17,12 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * is left to test is that a function nobody has formatted comes out formatted.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const fmt = (src: string, style?: Style): string => formatSource(api, src, style ? { style } : {});
 const lines = (s: string): string[] => s.split('\n');
 
-suite(title('procedural: it is reached at all'), () => {
+describe('procedural: it is reached at all', () => {
   it('the rule is registered', () => {
     // A rule that is not registered formats nothing and fails no test.
     expect(REGISTRY.has('function_decl')).toBe(true);
@@ -36,7 +34,7 @@ suite(title('procedural: it is reached at all'), () => {
   });
 });
 
-suite(title('procedural: the block'), () => {
+describe('procedural: the block', () => {
   it('the brace moves onto the header line', () => {
     const out = fmt('component c {\n    function void f()\n    {\n        int x;\n    }\n}\n');
     expect(out).toContain('function void f() {');
@@ -71,7 +69,7 @@ suite(title('procedural: the block'), () => {
   });
 });
 
-suite(title('procedural: one-line bodies'), () => {
+describe('procedural: one-line bodies', () => {
   it('a one-line body is opened', () => {
     // 117 of the corpus's 118 functions are written open.
     const out = fmt('component c {\n    function bit[32] g(int ch) { return ch * 4; }\n}\n');
@@ -81,7 +79,7 @@ suite(title('procedural: one-line bodies'), () => {
   });
 });
 
-suite(title('procedural: comments'), () => {
+describe('procedural: comments', () => {
   it('a comment above a statement moves with it', () => {
     const out = fmt('component c {\nfunction void f() {\n// why\nint x;\n}\n}\n');
     expect(out).toContain('        // why\n        int x;');
@@ -98,7 +96,7 @@ suite(title('procedural: comments'), () => {
   });
 });
 
-suite(title('procedural: what is left alone'), () => {
+describe('procedural: what is left alone', () => {
   it('a hand-built table inside a body survives', () => {
     const out = fmt(
       'component c {\n    function void f() {\n        bit[32]  expected;\n        bit[32]  actual;\n    }\n}\n',
@@ -107,7 +105,7 @@ suite(title('procedural: what is left alone'), () => {
   });
 });
 
-suite(title('procedural: the trailing semicolon merge'), () => {
+describe('procedural: the trailing semicolon merge', () => {
   it('a declaration keeps its semicolon on its line', () => {
     const out = fmt('component c {\n    function void f() {\n        int x;\n        int y;\n    }\n}\n');
     expect(lines(out).slice(2, 4)).toEqual(['        int x;', '        int y;']);
@@ -123,7 +121,7 @@ suite(title('procedural: the trailing semicolon merge'), () => {
 
 // Not in pssfmt's tests: the extension's own pin that a PSS 3.1 template
 // string (`{{ }}` and `{% %}` regions) inside an exec block is never re-laid out.
-suite(title('procedural: 3.1 template strings stay verbatim'), () => {
+describe('procedural: 3.1 template strings stay verbatim', () => {
   it('an exec target template keeps its regions byte for byte', () => {
     const body = '   do_it( {{ x }} );\n  {% if x %}  y();{% endif %}\n';
     const out = fmt(`component c {\nint  x;\nexec body C = """\n${body}""";\n}\n`);
@@ -139,7 +137,7 @@ const SOURCES = [
   'package p {\n    pure component c {}\n}\n',
 ];
 
-suite(title('procedural: safety'), () => {
+describe('procedural: safety', () => {
   it.each(SOURCES)('the verifier accepts it [%#]', (src) => {
     const result = formatSafely(api, src, (s) => fmt(s));
     expect(result.ok, result.diagnostic()).toBe(true);

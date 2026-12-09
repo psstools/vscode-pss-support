@@ -7,7 +7,8 @@ import { renderDocumentSymbols } from '../../helpers/Probes.js';
 import { formatDocument } from '../../../src/core/services/FormatterService.js';
 
 /**
- * Safety of the whitespace-only formatter (plan Step 6a).
+ * Safety of the whitespace-only formatter (plan Step 6a): the whitespace pass
+ * alone (`cstApi` = `null`); the pssfmt rules have their own checks.
  *
  * The formatter may only change whitespace at the start and end of lines.
  * Over every corpus file and every PSS 3.1 construct it must keep:
@@ -75,7 +76,7 @@ describe('formatter safety: corpus', () => {
     it(name, () => {
       const source = readFileSync(path, 'utf8');
       const p = TestProject.fromFiles({ 'a.pss': source });
-      const edits = p.format('a.pss');
+      const edits = p.format('a.pss', null);
       if (!p.index.parses(p.uri('a.pss'))) {
         expect(edits, 'a file that does not parse was formatted').toEqual([]);
         return;
@@ -89,7 +90,7 @@ describe('formatter safety: corpus', () => {
       p.edit('a.pss', once);
       expect(stripPositions(renderDocumentSymbols(p.documentSymbols('a.pss')))).toBe(symbols);
       expect(diagnosticLines(p, 'a.pss')).toEqual(diagnostics);
-      expect(p.format('a.pss'), 'formatting is not idempotent').toEqual([]);
+      expect(p.format('a.pss', null), 'formatting is not idempotent').toEqual([]);
     });
   }
 });
@@ -188,13 +189,13 @@ describe('formatter safety: PSS 3.1 constructs', () => {
 
       it('a well-indented sample only gains its final newline', () => {
         const p = TestProject.fromFiles({ 'a.pss': source });
-        expect(p.formatted('a.pss')).toBe(`${source}\n`);
+        expect(p.formatted('a.pss', null)).toBe(`${source}\n`);
       });
 
       it('damaged indentation is restored, strings and off regions untouched', () => {
         const damaged = label === 'comments and pssfmt off' ? source.replace('struct t', '      struct t') : mangle(source);
         const p = TestProject.fromFiles({ 'a.pss': damaged });
-        const formatted = p.formatted('a.pss');
+        const formatted = p.formatted('a.pss', null);
         expectOnlyWhitespaceChanged(damaged, formatted);
         expect(formatted).toBe(`${source}\n`);
       });
@@ -206,22 +207,22 @@ describe('formatter safety: refusals', () => {
   it('a file with a syntax error gets no edits', () => {
     const p = TestProject.fromFiles({ 'a.pss': 'component c {\n int a\n}' });
     expect(p.index.parses(p.uri('a.pss'))).toBe(false);
-    expect(p.format('a.pss')).toEqual([]);
+    expect(p.format('a.pss', null)).toEqual([]);
   });
 
   it('a file that parses again is formatted again', () => {
     const p = TestProject.fromFiles({ 'a.pss': 'component c {\n int a\n}' });
     p.edit('a.pss', 'component c {\n int a;\n}');
-    expect(p.formatted('a.pss')).toBe('component c {\n    int a;\n}\n');
+    expect(p.formatted('a.pss', null)).toBe('component c {\n    int a;\n}\n');
   });
 
   it('unbalanced braces get no edits even without a parser', () => {
-    expect(formatDocument('component c {\n int a;\n')).toEqual([]);
-    expect(formatDocument('}\n')).toEqual([]);
+    expect(formatDocument('component c {\n int a;\n', undefined, null)).toEqual([]);
+    expect(formatDocument('}\n', undefined, null)).toEqual([]);
   });
 
   it('CRLF line endings are kept', () => {
-    const out = applyTextEdits('component c {\r\n int a;  \r\n}\r\n', formatDocument('component c {\r\n int a;  \r\n}\r\n'));
+    const out = applyTextEdits('component c {\r\n int a;  \r\n}\r\n', formatDocument('component c {\r\n int a;  \r\n}\r\n', undefined, null));
     expect(out).toBe('component c {\r\n    int a;\r\n}\r\n');
   });
 });

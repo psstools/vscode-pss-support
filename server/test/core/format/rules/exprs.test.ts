@@ -15,13 +15,11 @@ import * as exprs from '../../../../src/core/format/rules/exprs.js';
 import { BuildContext, formatSource } from '../../../../src/core/format/rules/index.js';
 import { emitSpan, mustSeparate } from '../../../../src/core/format/rules/tokens.js';
 import { verify } from '../../../../src/core/format/Verify.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /** `T-23` -- expressions (ported from pssfmt `tests/test_exprs.py`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const CORPUS = join(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/corpus');
 
@@ -51,7 +49,7 @@ const expectStable = (src: string): void => {
 
 const zeroStyle = (sites: Partial<Record<Site, Spacing>>): Style => DEFAULT_STYLE.evolve({ spacingOverrides: sites });
 
-suite(title('exprs: normalisation'), () => {
+describe('exprs: normalisation', () => {
   it.each([
     ['additive', 'a+b', 'a + b'],
     ['multiplicative', 'a  *  b', 'a * b'],
@@ -84,7 +82,7 @@ suite(title('exprs: normalisation'), () => {
   ])('the three parens are three constructs [%s]', (_id, src, expected) => expectExpr(src, expected));
 });
 
-suite(title('exprs: authored parens survive'), () => {
+describe('exprs: authored parens survive', () => {
   it.each(['(a + b) * c', 'a * (b + c)', '((a))', '(a) + (b)', '(a + b) * (c + d)'])(
     'a written paren is copied: %s',
     (src) => expectExpr(src, src),
@@ -98,7 +96,7 @@ suite(title('exprs: authored parens survive'), () => {
   it("removing a redundant paren is not this formatter's job", () => expectExpr('(a) + b', '(a) + b'));
 });
 
-suite(title('exprs: the gaps come from the style'), () => {
+describe('exprs: the gaps come from the style', () => {
   it('the additive gap follows its site', () => {
     expectExpr('a + b', 'a+b', new Style({ spacingOverrides: { [Site.ADDITIVE]: new Spacing(0, 0) } }));
   });
@@ -140,7 +138,7 @@ const lex = (src: string): Array<[string, string]> =>
 
 const tok = (typeName: string, text: string) => ({ typeName, text });
 
-suite(title('exprs: tokens never merge'), () => {
+describe('exprs: tokens never merge', () => {
   it('every vocabulary entry has a single token sample', () => {
     expect(new Set(Object.keys(exprs.EXPRESSION_VOCABULARY))).toEqual(new Set(Object.keys(LEXEMES)));
     const wrong = Object.entries(LEXEMES).filter(([name, text]) => JSON.stringify(lex(text)) !== JSON.stringify([[name, text]]));
@@ -204,7 +202,7 @@ function expressionOf(src: string): { ctx: BuildContext; node: CstNode } {
   return { ctx, node };
 }
 
-suite(title('exprs: it declines rather than guesses'), () => {
+describe('exprs: it declines rather than guesses', () => {
   it.each([
     ['in-set', 'a in [1..4]'],
     ['aggregate', '{1, 2, 3}'],
@@ -223,7 +221,7 @@ suite(title('exprs: it declines rather than guesses'), () => {
   });
 });
 
-suite(title('exprs: the right shift'), () => {
+describe('exprs: the right shift', () => {
   it.each([
     ['spaced', 'a >> b'],
     ['tight', 'a>>b'],
@@ -260,7 +258,7 @@ suite(title('exprs: the right shift'), () => {
   });
 });
 
-suite(title('exprs: the ternary'), () => {
+describe('exprs: the ternary', () => {
   it.each([
     ['canonical', 'p ? 1 : 2'],
     ['tight', 'p?1:2'],
@@ -285,7 +283,7 @@ suite(title('exprs: the ternary'), () => {
   });
 });
 
-suite(title('exprs: sites come from the tree'), () => {
+describe('exprs: sites come from the tree', () => {
   it('the same token gets two sites in one expression', () => {
     const { ctx, node } = expressionOf('struct s {\n    int n = a - -1;\n}\n');
     expect([...exprs.sitesFor(ctx, node)!.values()].sort()).toEqual([Site.ADDITIVE, Site.UNARY].sort());
@@ -304,7 +302,7 @@ suite(title('exprs: sites come from the tree'), () => {
   });
 });
 
-suite(title('exprs: no token is ever lost'), () => {
+describe('exprs: no token is ever lost', () => {
   it.each(['a + b * c', '(a + b) * c', '(bit[32])x.y', 'f(a, b) + arr[i]', '-1', 'a != b && c < d', 'a**2', 'a >> b'])(
     'the tokens survive: %s',
     (src) => {
@@ -316,7 +314,7 @@ suite(title('exprs: no token is ever lost'), () => {
   it.each(['a + b * c', '(a + b) * c', 'a**2'])('output is stable: %s', (src) => expectStable(src));
 });
 
-suite(title('exprs: wrapping is not undone'), () => {
+describe('exprs: wrapping is not undone', () => {
   // An initializer is any length: joining it would pass print_width, a wall authors wrap to.
   it('a declaration that no longer fits keeps its break', () => {
     const src =
@@ -335,7 +333,7 @@ suite(title('exprs: wrapping is not undone'), () => {
   });
 });
 
-suite(title('exprs: the corpus expressions format'), () => {
+describe('exprs: the corpus expressions format', () => {
   // Coverage, computed rather than quoted, over the vendored corpus.
   it('more than 90% of over 1000 expressions format', () => {
     let formatted = 0;
@@ -368,7 +366,7 @@ suite(title('exprs: the corpus expressions format'), () => {
   });
 });
 
-suite(title('exprs: aggregate literals'), () => {
+describe('exprs: aggregate literals', () => {
   it.each([
     ['tight', '{1,2,3}', '{1, 2, 3}'],
     ['spaced', '{ 1, 2, 3 }', '{1, 2, 3}'],
@@ -395,7 +393,7 @@ suite(title('exprs: aggregate literals'), () => {
   it('it is idempotent', () => expectStable('{1,2,3}'));
 });
 
-suite(title('exprs: the exponent'), () => {
+describe('exprs: the exponent', () => {
   it.each([
     ['tight', 'a**2', 'a**2'],
     ['spaced', 'a ** 2', 'a**2'],

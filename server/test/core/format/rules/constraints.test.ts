@@ -16,7 +16,7 @@ import { codeSpan } from '../../../../src/core/format/rules/emit.js';
 import { sitesFor } from '../../../../src/core/format/rules/exprs.js';
 import { BuildContext, formatSource } from '../../../../src/core/format/rules/index.js';
 import { emitSpan } from '../../../../src/core/format/rules/tokens.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * `T-24` -- constraints (`P3-5`). What is tested is what the corpus contains:
@@ -24,9 +24,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * that is the only bracket in PSS with a space in front of it.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const CORPUS = join(dirname(fileURLToPath(import.meta.url)), '../../../fixtures/corpus');
 
@@ -47,7 +45,7 @@ const inAction = (...body: string[]): string =>
 const inConstraint = (...body: string[]): string =>
   `component c {\n    action a {\n        constraint c1 {\n${body.map((b) => `            ${b}\n`).join('')}        }\n    }\n}\n`;
 
-suite(title('constraints: the two shapes of a declaration'), () => {
+describe('constraints: the two shapes of a declaration', () => {
   // 20 of 20 anonymous constraints are on one line; 31 of 32 named ones are opened out.
   it('an anonymous constraint is a statement', () => {
     expect(fmt(inAction('constraint  len > 0 && len <= MAX ;'))).toBe(inAction('constraint len > 0 && len <= MAX;'));
@@ -73,7 +71,7 @@ suite(title('constraints: the two shapes of a declaration'), () => {
   });
 });
 
-suite(title('constraints: normalisation'), () => {
+describe('constraints: normalisation', () => {
   it.each([
     ['path', 'blk . pattern != X ;', 'blk.pattern != X;'],
     ['implication', 'a>0 -> b>0 ;', 'a > 0 -> b > 0;'],
@@ -88,7 +86,7 @@ suite(title('constraints: normalisation'), () => {
   });
 });
 
-suite(title('constraints: the gaps come from the style'), () => {
+describe('constraints: the gaps come from the style', () => {
   // 6 out of 6 across 5 files -- measured, not defaulted to the binary-operator rule.
   it('the implication gap follows its site', () => {
     const style = new Style({ spacingOverrides: { [Site.IMPLICATION]: new Spacing(0, 0) } });
@@ -109,7 +107,7 @@ suite(title('constraints: the gaps come from the style'), () => {
   });
 });
 
-suite(title('constraints: the set bracket is not the index bracket'), () => {
+describe('constraints: the set bracket is not the index bracket', () => {
   // `bit[3] in [2..4]` -- both brackets inside a single `integer_type`; only
   // their position relative to `in` tells them apart. One space before `n`:
   // that gap is a column stop, and two would test `infer` instead.
@@ -137,7 +135,7 @@ suite(title('constraints: the set bracket is not the index bracket'), () => {
   });
 });
 
-suite(title('constraints: it declines rather than guesses'), () => {
+describe('constraints: it declines rather than guesses', () => {
   // Braces cannot be inserted, and the bare item needs a decision nobody made.
   it('an unbraced if constraint is left alone', () => {
     const src = inConstraint('if (len > 1024)  addr % 64 == 0;');
@@ -166,7 +164,7 @@ suite(title('constraints: it declines rather than guesses'), () => {
   });
 });
 
-suite(title('constraints: no token is ever lost'), () => {
+describe('constraints: no token is ever lost', () => {
   it.each([
     [inAction('constraint len in [1..4096];')],
     [inAction('constraint c1 { a > 0; }')],
@@ -194,7 +192,7 @@ suite(title('constraints: no token is ever lost'), () => {
   });
 });
 
-suite(title('constraints: the corpus constraints format'), () => {
+describe('constraints: the corpus constraints format', () => {
   // Coverage on the one-line *item* path only (`ITEM_VOCABULARY`, not dispatch),
   // so `if`/`foreach`/`unique` count as declines here even though their own
   // rules format them. The nine declines are new vocabulary (struct literals, a
@@ -243,7 +241,7 @@ suite(title('constraints: the corpus constraints format'), () => {
   });
 });
 
-suite(title('constraints: control items'), () => {
+describe('constraints: control items', () => {
   // `S-1` and `S-5`: `} else {` and the iterator colon are language-wide answers.
   it('an if constraint cuddles its else', () => {
     expect(fmt(inConstraint('if(len>1024){\naddr%64==0;}else{x<2;}'))).toBe(
@@ -282,7 +280,7 @@ suite(title('constraints: control items'), () => {
   });
 });
 
-suite(title('constraints: the list brace'), () => {
+describe('constraints: the list brace', () => {
   // `S-12`: argued from every list-like construct PSS measures, all tight inside.
   it.each([
     ['canonical', 'unique {chans, addrs};'],
@@ -328,7 +326,7 @@ suite(title('constraints: the list brace'), () => {
   });
 });
 
-suite(title('constraints: in at relational precedence'), () => {
+describe('constraints: in at relational precedence', () => {
   // `in` is an alternative of `expression`; the set bracket and wrap still find it.
   it('two tests joined by and', () => {
     expect(fmt(inConstraint('x in[1..4]&&y in[2,3];'))).toBe(inConstraint('x in [1..4] && y in [2, 3];'));

@@ -1,5 +1,5 @@
 // Ported from tests/test_boundaries.py. Pure source inspection, as there: the TypeScript compiler
-// parses each module (pssfmt uses `ast`), so neither half needs the dev parser.
+// parses each module (pssfmt uses `ast`), so neither half needs the parser.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

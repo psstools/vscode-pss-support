@@ -6,7 +6,7 @@ import type { CstApi } from '../../../../src/core/format/Cst.js';
 import { AlignMode, Style, type StyleInit } from '../../../../src/core/format/Style.js';
 import { formatSafely } from '../../../../src/core/format/Verify.js';
 import { formatSource } from '../../../../src/core/format/rules/index.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
+import { cstApi } from '../cstApi.js';
 
 /**
  * Line breaking does not count the padding the alignment pass may remove
@@ -15,9 +15,7 @@ import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from '../devParser.js';
  * non-idempotent; see `layout/align.ts` `columnStop` for the fix.
  */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 
 // The reported shape. The second line is 83 columns with its padding and 66 flush-left.
@@ -58,7 +56,7 @@ const WIDTHS = Array.from({ length: Math.ceil((101 - 40) / 3) }, (_, i) => 40 + 
 const style = (mode: AlignMode, init: StyleInit = {}): Style => new Style({ ...init, alignment: mode });
 const fmt = (src: string, st: Style): string => formatSource(api, src, { style: st });
 
-suite(title('alignment fit'), () => {
+describe('alignment fit', () => {
   it.each(SOURCES.flatMap(([id, src]) => MODES.map((mode) => [id, mode, src])))(
     'the output is accepted: %s %s',
     (_id, mode, src) => {

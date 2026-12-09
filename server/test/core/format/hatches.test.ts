@@ -4,13 +4,11 @@ import { describe, it, expect } from 'vitest';
 import { parse, tokenize, type CstApi } from '../../../src/core/format/Cst.js';
 import { Hatches, NO_HATCHES, directiveOf, scanHatches, verbatimLines } from '../../../src/core/format/Hatches.js';
 import { TriviaMap } from '../../../src/core/format/Trivia.js';
-import { DEV_PARSER_SKIP_REASON, loadDevCstApi } from './devParser.js';
+import { cstApi } from './cstApi.js';
 
 /** `T-28` / `T-27` -- escape hatches and copied regions (ported from pssfmt `tests/test_hatches.py`, `tests/test_verbatim.py`). */
 
-const api = (await loadDevCstApi()) as CstApi;
-const suite = api ? describe : describe.skip;
-const title = (name: string): string => (api ? name : `${name} (skipped: ${DEV_PARSER_SKIP_REASON})`);
+const api: CstApi = cstApi;
 
 const hatchesFor = (src: string): Hatches => scanHatches(new TriviaMap(parse(api, src).tokens));
 const vlines = (text: string): number[] => [...verbatimLines(text, tokenize(api, text))].sort((a, b) => a - b);
@@ -79,7 +77,7 @@ describe('hatches: regionOf', () => {
   });
 });
 
-suite(title('hatches: the scan resolves positions'), () => {
+describe('hatches: the scan resolves positions', () => {
   it('a file with no directives has no hatches', () => {
     expect(hatchesFor('component c { struct a { bit[8] x; } }\n')).toBe(NO_HATCHES);
   });
@@ -105,7 +103,7 @@ suite(title('hatches: the scan resolves positions'), () => {
   });
 });
 
-suite(title('hatches: style properties do not apply to a hatch'), () => {
+describe('hatches: style properties do not apply to a hatch', () => {
   it('the lines of a region are reported as copied', () => {
     const out =
       'component c {\n' + //            1
@@ -145,7 +143,7 @@ suite(title('hatches: style properties do not apply to a hatch'), () => {
 const TEMPLATE = (interior: string): string =>
   'component c {\n    action a {\n        exec body C = """\n' + interior + '        """;\n    }\n}\n';
 
-suite(title('verbatim: target templates'), () => {
+describe('verbatim: target templates', () => {
   it.each([
     '            int x = 1;   \n',
     '\tint x = 1;\n',
