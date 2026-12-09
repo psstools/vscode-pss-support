@@ -1,0 +1,24 @@
+[d1]
+Field x -- field
+Field y -- field
+Field b -- field
+
+[d2]
+Field x -- field
+Field y -- field
+Field b -- field
+
+[t1]
+Field x -- field
+Field y -- field
+Field b -- field
+
+[t2]
+Field x -- field
+Field y -- field
+Field b -- field
+
+[t3]
+Field x -- field
+Field y -- field
+Field b -- field

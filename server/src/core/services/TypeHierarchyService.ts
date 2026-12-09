@@ -11,11 +11,12 @@ import {
   SymbolScope,
   SymbolTypeScope,
   RootSymbolScope,
-} from '../ast/generated';
-import { SourcePosition } from '../types/SourcePosition';
-import { SourceRange } from '../types/SourceRange';
-import { WorkspaceIndex } from '../index/WorkspaceIndex';
-import { findNodeAtPosition, getNodeName, walkScope } from '../ast/ASTUtils';
+} from '../ast/generated/index.js';
+import { SourcePosition } from '../types/SourcePosition.js';
+import { SourceRange } from '../types/SourceRange.js';
+import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
+import { findNodeAtPosition, getNodeName, walkScope } from '../ast/ASTUtils.js';
+import { lspChar } from '../ast/SourceLoc.js';
 
 export interface TypeHierarchyItem {
   name: string;
@@ -61,8 +62,8 @@ export function getSupertypes(
   index: WorkspaceIndex,
 ): TypeHierarchyItem[] {
   const results: TypeHierarchyItem[] = [];
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return results;
+  const root = index.getSymbolRoot();
+  if (!root) return results;
 
   // Find the type scope
   const typeNode = findTypeByName(item.name, index);
@@ -178,7 +179,7 @@ function getTypeKindString(node: TypeScope): string {
 
 function makeRange(loc: { lineno: number; linepos: number; extent: number }): SourceRange {
   return {
-    start: { line: loc.lineno - 1, character: loc.linepos },
-    end: { line: loc.lineno - 1, character: loc.linepos + (loc.extent > 0 ? loc.extent : 1) },
+    start: { line: loc.lineno - 1, character: lspChar(loc) },
+    end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : 1) },
   };
 }

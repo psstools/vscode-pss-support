@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { WorkspaceIndex } from '../../../src/core/index/WorkspaceIndex';
-import { getCodeActions } from '../../../src/core/services/CodeActionService';
-import { DiagnosticSeverity } from '../../../src/core/types/Diagnostic';
+import { WorkspaceIndex } from '../../../src/core/index/WorkspaceIndex.js';
+import { makeIndex } from '../../helpers/Indexes.js';
+import { getCodeActions } from '../../../src/core/services/CodeActionService.js';
+import { DiagnosticSeverity } from '../../../src/core/types/Diagnostic.js';
 
 function createIndex(files: Record<string, string>): WorkspaceIndex {
-  const index = new WorkspaceIndex();
+  const index = makeIndex();
   for (const [uri, content] of Object.entries(files)) index.addFile(uri, content);
   return index;
 }
@@ -19,7 +20,7 @@ describe('CodeActionService', () => {
     const diags = [{
       range: { start: { line: 0, character: 29 }, end: { line: 0, character: 38 } },
       severity: DiagnosticSeverity.Error,
-      code: 'undefined-type',
+      code: 'PSS002',
       message: "Undefined type 'my_struct'",
     }];
 
@@ -58,7 +59,7 @@ describe('CodeActionService', () => {
     const diags = [{
       range: { start: { line: 0, character: 29 }, end: { line: 0, character: 35 } },
       severity: DiagnosticSeverity.Error,
-      code: 'undefined-type',
+      code: 'PSS002',
       message: "Undefined type 'data_s'",
     }];
 
@@ -79,7 +80,7 @@ describe('CodeActionService', () => {
     const diags = [{
       range: { start: { line: 0, character: 29 }, end: { line: 0, character: 38 } },
       severity: DiagnosticSeverity.Error,
-      code: 'undefined-type',
+      code: 'PSS002',
       message: "Undefined type 'unknown_t'",
     }];
 
@@ -94,8 +95,8 @@ describe('CodeActionService', () => {
     });
 
     const diags = [
-      { range: { start: { line: 0, character: 29 }, end: { line: 0, character: 31 } }, severity: DiagnosticSeverity.Error, code: 'undefined-type', message: "Undefined type 's1'" },
-      { range: { start: { line: 0, character: 41 }, end: { line: 0, character: 43 } }, severity: DiagnosticSeverity.Error, code: 'undefined-type', message: "Undefined type 's2'" },
+      { range: { start: { line: 0, character: 29 }, end: { line: 0, character: 31 } }, severity: DiagnosticSeverity.Error, code: 'PSS002', message: "Undefined type 's1'" },
+      { range: { start: { line: 0, character: 41 }, end: { line: 0, character: 43 } }, severity: DiagnosticSeverity.Error, code: 'PSS002', message: "Undefined type 's2'" },
     ];
 
     const actions = getCodeActions('file:///user.pss', diags[0].range, diags, index);

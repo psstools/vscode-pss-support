@@ -1,0 +1,60 @@
+// Ported from tests/test_commitments.py.
+import { describe, it, expect } from 'vitest';
+
+import type { CstApi } from '../../../../src/core/format/Cst.js';
+import { DEFAULT_STYLE } from '../../../../src/core/format/Style.js';
+import { formatSource } from '../../../../src/core/format/rules/index.js';
+import { cstApi } from '../cstApi.js';
+
+/**
+ * `T-45` -- the commitments, pinned as behaviour rather than as prose (ported
+ * from pssfmt `tests/test_commitments.py`). Each test names a construct that
+ * could plausibly *acquire* a behaviour `docs/style.rst` rules out.
+ */
+
+const api: CstApi = cstApi;
+
+
+const fmt = (src: string): string => formatSource(api, src);
+
+// ---------------------------------------------------------------------------
+// S-2 -- a body is never collapsed onto one line
+// ---------------------------------------------------------------------------
+
+describe('commitments: a body is never collapsed', () => {
+  it('a one item constraint block opens out', () => {
+    expect(fmt('component c {\n    action a {\n        constraint x { a == b; }\n    }\n}\n')).toBe(
+      'component c {\n    action a {\n        constraint x {\n            a == b;\n        }\n    }\n}\n',
+    );
+  });
+
+  it(`a one line function body opens out`, () => {
+    expect(fmt('component c {\n    function void f() { g(); }\n}\n')).toBe(
+      'component c {\n    function void f() {\n        g();\n    }\n}\n',
+    );
+  });
+
+  it('an activity block opens out', () => {
+    expect(fmt('component c {\n    action a {\n        activity { do b; }\n    }\n}\n')).toBe(
+      'component c {\n    action a {\n        activity {\n            do b;\n        }\n    }\n}\n',
+    );
+  });
+
+  it('width does not enter into it', () => {
+    const src = 'component c {\n    function void f() { g(); }\n}\n';
+    const wide = formatSource(api, src, { style: DEFAULT_STYLE.evolve({ printWidth: 400 }) });
+    expect(wide).toBe(fmt(src));
+  });
+});
+
+describe('commitments: the enum exception is not a contradiction', () => {
+  it('a bare name enum stays on one line', () => {
+    expect(fmt('package p {\n    enum e { A, B }\n}\n')).toBe('package p {\n    enum e { A, B }\n}\n');
+  });
+
+  it('an enum with values is broken even though it would fit', () => {
+    expect(fmt('package p {\n    enum e { A = 0, B = 1 }\n}\n')).toBe(
+      'package p {\n    enum e {\n        A = 0,\n        B = 1\n    }\n}\n',
+    );
+  });
+});

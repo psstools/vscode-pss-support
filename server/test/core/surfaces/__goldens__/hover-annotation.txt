@@ -1,0 +1,18 @@
+@12:9
+---
+```pss
+annotation owner_c : desc_c {
+    string team;
+}
+```
+
+@14:9
+---
+```pss
+annotation desc_c {
+    string text;
+    int priority;
+}
+```
+
+Describes an element.

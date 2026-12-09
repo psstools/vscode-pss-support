@@ -1,11 +1,108 @@
+# WHAT SHIPS IS client/out, client/node_modules, AND THE STATIC
+# CONTRIBUTIONS (syntaxes, snippets, language-configuration.json, images).
+# Everything else is excluded here.
+#
+# THE LANGUAGE SERVER ARRIVES IN client/node_modules, as the
+# @psstools/pss-language-server npm package installed from its packed tarball
+# -- the same bytes that are published to npm -- together with its runtime
+# dependencies (the parser among them). Nothing under server/ ships: see the
+# `server/**` rule below. `npm run package:vsix` does the install; running
+# `vsce package` directly fails in the vscode:prepublish guard, because in a
+# checkout that path is the file:../server symlink (see the next paragraph).
+#
+# `vsce package` WALKS THE WORKING TREE, NOT GIT. Nothing in .gitignore is
+# excluded by virtue of being ignored, and that is the whole reason this file
+# needed rewriting: ivpm populates packages/ with ~500 MB that git never sees
+# and vsce packaged all of it.
+#
+# A DIRECTORY SYMLINK IN THE FILE LIST IS A HARD FAILURE, not a size problem.
+# vsce lists a symlinked directory as ONE entry and secretlint then read()s it
+# as a file, which is EISDIR -- `Error occurred while scanning secrets (files)`
+# and exit 1, with no indication of which path did it. The ivpm tree carries
+# seven such symlinks (packages/python/lib64, the three skills/ivpm links,
+# packages/pssparser/packages/emsdk, and the two @psstools/pssparser links).
+# Every pattern below that covers one of those is load-bearing for the build
+# passing at all -- not a size optimisation.
+
+# ---------------------------------------------------------------------- #
+# ivpm's working tree. Not source, not runtime: fetched dependencies and
+# their build trees. packages/pssparser alone is 305 MB of C++ and Emscripten
+# output, packages/python is a 190 MB venv.
+#
+# NOTE ON THE PARSER. A VSIX always ships the REGISTRY @psstools/pssparser:
+# installing the server tarball resolves the parser from npm into
+# client/node_modules as a real directory. `npm run use:source` links a
+# source-built parser into server/node_modules only, which no longer ships,
+# so it cannot reach a VSIX (it could not before either: the link is the
+# EISDIR above).
+# ---------------------------------------------------------------------- #
+packages/**
+ivpm.yaml
+packages.envrc
+
+# Agent skill directories, populated by ivpm as symlinks into packages/python.
+.agents/**
+.claude/**
+.cursor/**
+
+# ---------------------------------------------------------------------- #
+# Repository and CI machinery.
+# ---------------------------------------------------------------------- #
+.git/**
+.gitignore
+.gitmodules
+.github/**
+.forgejo/**
+.eslintrc.json
 .vscode/**
 .vscode-test/**
-.gitignore
+ws.vscode-pss-support-lsp.code-workspace
 vsc-extension-quickstart.md
-**/*.ts
-**/tsconfig.json
-.git/**
 *.vsix
+
+# ROOT node_modules ONLY -- client/node_modules is the runtime tree and is
+# NOT matched by this pattern. The root manifest
+# declares no `dependencies`, only devDependencies (typescript, eslint,
+# vitest, vsce), so nothing here is needed at runtime. vsce already drops it
+# via `npm list --prod` returning empty, but that is a resolution result
+# rather than a stated intent; if a root runtime dependency is ever added,
+# this line is what has to change.
+node_modules/**
+
+# ---------------------------------------------------------------------- #
+# Sources, tests and docs. The compiled out/ trees are what run.
+#
+# `**/*.ts` also covers vitest.config.ts and every .d.ts under node_modules;
+# nothing resolves a .d.ts at runtime.
+# ---------------------------------------------------------------------- #
+**/*.ts
+**/tsconfig*.json
+**/*.tsbuildinfo
+**/*.map
+# npm's install record; nothing reads it at runtime.
+**/package-lock.json
+docs/**
+test/**
+client/test/**
 *.g4
+
+# The build scripts (package:vsix and its vscode:prepublish guard).
+scripts/**
+
+# The language server's sources, build tree and development node_modules
+# (devDependencies included). The server ships from client/node_modules.
+server/**
+
+# Grammar sources for the TextMate build live here; the built JSON in
+# syntaxes/ is what VS Code loads.
 **/.env
 
+# Stray build-log file of the same name as the out/ directories.
+# `out` matches only the root path, so client/out is untouched.
+out
+
+# Local build logs and work-packet files; neither is in git, but vsce walks the
+# working tree (above), and .wpk/ holds directory symlinks (EISDIR).
+build/**
+.wpk/**
+*.wp.md

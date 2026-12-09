@@ -25,35 +25,38 @@ import {
   TypeHierarchySubtypesParams,
   InlayHintParams,
   CodeLensParams,
-} from 'vscode-languageserver/node';
+  DidChangeWatchedFilesNotification,
+} from 'vscode-languageserver/node.js';
 
 import { TextDocument } from 'vscode-languageserver-textdocument';
-import { WorkspaceIndex } from '../core/index/WorkspaceIndex';
-import { WorkspaceLoader } from '../core/index/WorkspaceLoader';
-import { DocumentSession } from '../core/index/DocumentSession';
-import { handleDocumentSymbol } from './LspSymbolHandler';
-import { handleHover } from './LspHoverHandler';
-import { handleDefinition } from './LspDefinitionHandler';
-import { handleReferences } from './LspReferencesHandler';
-import { handleCompletion, handleCompletionResolve } from './LspCompletionHandler';
-import { handleSignatureHelp } from './LspSignatureHelpHandler';
-import { handleSemanticTokensFull, SEMANTIC_TOKENS_LEGEND } from './LspSemanticTokensHandler';
-import { handleFoldingRanges } from './LspFoldingHandler';
-import { handlePrepareRename, handleRename } from './LspRenameHandler';
-import { handleCodeAction } from './LspCodeActionHandler';
-import { handlePrepareCallHierarchy, handleIncomingCalls, handleOutgoingCalls } from './LspCallHierarchyHandler';
-import { handlePrepareTypeHierarchy, handleSupertypes, handleSubtypes } from './LspTypeHierarchyHandler';
-import { handleInlayHints } from './LspInlayHintHandler';
-import { handleWorkspaceSymbol } from './LspWorkspaceSymbolHandler';
-import { convertDiagnostic } from './LspTypeConverters';
-import { handleFormatting, handleRangeFormatting } from './LspFormattingHandler';
-import { handleCodeLens } from './LspCodeLensHandler';
-import { handleActivityDiagram } from './LspActivityDiagramHandler';
-import { loadPSSConfig, PSSConfigAdapter } from '../core/config/PSSConfigLoader';
-import { IConfiguration } from '../core/io/IConfiguration';
-import { uriToPath } from '../core/io/UriUtils';
-import { nodeFileSystem } from '../core/io/NodeFileSystem';
-import { resolveStdlibDir } from '../core/analysis/StdlibLoader';
+import { WorkspaceIndex } from '../core/index/WorkspaceIndex.js';
+import { WorkspaceLoader } from '../core/index/WorkspaceLoader.js';
+import { DocumentSession } from '../core/index/DocumentSession.js';
+import { handleDocumentSymbol } from './LspSymbolHandler.js';
+import { handleHover } from './LspHoverHandler.js';
+import { handleDefinition } from './LspDefinitionHandler.js';
+import { handleReferences } from './LspReferencesHandler.js';
+import { handleCompletion, handleCompletionResolve } from './LspCompletionHandler.js';
+import { handleSignatureHelp } from './LspSignatureHelpHandler.js';
+import { handleSemanticTokensFull, SEMANTIC_TOKENS_LEGEND } from './LspSemanticTokensHandler.js';
+import { handleFoldingRanges } from './LspFoldingHandler.js';
+import { handlePrepareRename, handleRename } from './LspRenameHandler.js';
+import { handleCodeAction } from './LspCodeActionHandler.js';
+import { handlePrepareCallHierarchy, handleIncomingCalls, handleOutgoingCalls } from './LspCallHierarchyHandler.js';
+import { handlePrepareTypeHierarchy, handleSupertypes, handleSubtypes } from './LspTypeHierarchyHandler.js';
+import { handleInlayHints } from './LspInlayHintHandler.js';
+import { handleWorkspaceSymbol } from './LspWorkspaceSymbolHandler.js';
+import { convertDiagnostic } from './LspTypeConverters.js';
+import { handleFormatting, handleRangeFormatting } from './LspFormattingHandler.js';
+import { handleCodeLens } from './LspCodeLensHandler.js';
+import { handleActivityDiagram } from './LspActivityDiagramHandler.js';
+import { loadPSSConfig, PSSConfigAdapter } from '../core/config/PSSConfigLoader.js';
+import { IConfiguration } from '../core/io/IConfiguration.js';
+import { uriToPath } from '../core/io/UriUtils.js';
+import { nodeFileSystem } from '../core/io/NodeFileSystem.js';
+import { FileSystemDiscovery } from '../core/io/FileSystemDiscovery.js';
+import { workspaceRoots, serverInitOptions, ServerInitOptions } from './InitParams.js';
+import { clientSupport, ClientSupport } from './ClientSupport.js';
 
 /**
  * Wire every LSP request handler onto a connection.
@@ -64,8 +67,6 @@ import { resolveStdlibDir } from '../core/analysis/StdlibLoader';
  * lines that create a stdio connection and hand it here.
  */
 export interface LanguageServerOptions {
-  /** Directory of packaged stdlib sources. Defaults to the resolved location. */
-  stdlibDir?: string;
   /** Debounce for re-parsing after an edit; 0 makes edits apply synchronously. */
   debounceMs?: number;
 }
@@ -77,12 +78,25 @@ export function startLanguageServer(
   let initParams: InitializeParams;
   const documents = new TextDocuments(TextDocument);
 
-  const index = new WorkspaceIndex(options.stdlibDir ?? resolveStdlibDir());
+  const index = new WorkspaceIndex();
+
+  /** Workspace root URIs; set once the scan starts. */
+  let rootUris: string[] = [];
+  /** Decides which files belong to the workspace, for the scan and for later events. */
+  const discovery = new FileSystemDiscovery(nodeFileSystem);
+  /** True for a file the workspace scan would index (under a root, not excluded). */
+  const inWorkspace = (uri: string) =>
+    uri.startsWith('file://') && rootUris.some(root => discovery.accepts(root, uri));
 
   const session = new DocumentSession(index, {
+    // A closed workspace file reverts to disk; one from elsewhere leaves the link.
+    readDiskText: (uri) => {
+      if (!inWorkspace(uri)) return undefined;
+      return nodeFileSystem.readFile(uriToPath(uri));
+    },
     debounceMs: options.debounceMs,
     onDiagnostics: (uri, diagnostics) => {
-      connection.sendDiagnostics({ uri, diagnostics: diagnostics.map(convertDiagnostic) });
+      connection.sendDiagnostics({ uri, diagnostics: diagnostics.map(d => convertDiagnostic(d, support)) });
     },
     onError: (uri, error) => {
       connection.console.error(`[analysis] ${uri}: ${error.message}`);
@@ -98,8 +112,16 @@ export function startLanguageServer(
    */
   let config: IConfiguration = new PSSConfigAdapter({});
 
+  /** Parsed from `initializationOptions`; editor-neutral until initialize says otherwise. */
+  let initOptions: ServerInitOptions = serverInitOptions(undefined);
+
+  /** Formats and kinds the client takes; the protocol defaults until initialize. */
+  let support: ClientSupport = clientSupport({});
+
   connection.onInitialize((params: InitializeParams) => {
     initParams = params;
+    initOptions = serverInitOptions(params.initializationOptions);
+    support = clientSupport(params.capabilities);
     connection.console.info('PSS Language Server initializing');
 
     const result: InitializeResult = {
@@ -129,7 +151,10 @@ export function startLanguageServer(
         inlayHintProvider: true,
         documentFormattingProvider: true,
         documentRangeFormattingProvider: true,
-        codeLensProvider: { resolveProvider: false },
+        // Every lens runs a VS Code-only command; see ServerInitOptions.
+        ...(initOptions.vscodeCommands
+          ? { codeLensProvider: { resolveProvider: false } }
+          : {}),
       },
     };
     connection.console.info('PSS Language Server initialized - capabilities registered');
@@ -138,16 +163,28 @@ export function startLanguageServer(
 
   // After initialization, scan the workspace for all .pss files
   connection.onInitialized(async () => {
-    const folders = initParams.workspaceFolders;
-    if (!folders) return;
-
-    const rootUris = folders.map(f => f.uri).filter(uri => uri.startsWith('file://'));
-
-    if (rootUris.length > 0) {
-      config = new PSSConfigAdapter(loadPSSConfig(uriToPath(rootUris[0])));
+    rootUris = workspaceRoots(initParams);
+    if (rootUris.length === 0) {
+      // Single-file mode: open documents are still served, one at a time.
+      connection.console.info('[workspace] No workspace root; serving open documents only');
+      return;
     }
 
-    const loader = new WorkspaceLoader();
+    config = new PSSConfigAdapter(loadPSSConfig(uriToPath(rootUris[0])));
+
+    // Ask the client to watch .pss files. Without this, only VS Code (whose
+    // extension sets up its own watcher) tells the server about files created,
+    // changed or deleted outside the editor. Registered before the scan, so a
+    // change made while scanning is not missed.
+    if (initParams.capabilities.workspace?.didChangeWatchedFiles?.dynamicRegistration) {
+      connection.client.register(DidChangeWatchedFilesNotification.type, {
+        watchers: [{ globPattern: '**/*.pss' }],
+      }).catch((e: unknown) => {
+        connection.console.warn(`[workspace] Could not register a file watcher: ${String(e)}`);
+      });
+    }
+
+    const loader = new WorkspaceLoader({ discovery });
     const added = await loader.loadInto(index, rootUris);
     connection.console.info(`[workspace] Indexed ${added.length} .pss files`);
 
@@ -155,7 +192,7 @@ export function startLanguageServer(
       try {
         connection.sendDiagnostics({
           uri,
-          diagnostics: index.getDiagnostics(uri).map(convertDiagnostic),
+          diagnostics: index.getDiagnostics(uri).map(d => convertDiagnostic(d, support)),
         });
       } catch (_) { /* ignore errors during initial scan */ }
     }
@@ -177,13 +214,13 @@ export function startLanguageServer(
   // Phase 1
   connection.onDocumentSymbol((params: DocumentSymbolParams) => {
     ensureParsed(params.textDocument.uri);
-    return handleDocumentSymbol(params, u => index.getAST(u));
+    return handleDocumentSymbol(params, u => index.getAST(u), support);
   });
 
   // Phase 2
   connection.onHover((params: HoverParams) => {
     ensureParsed(params.textDocument.uri);
-    return handleHover(params, index);
+    return handleHover(params, index, support);
   });
   connection.onDefinition((params: DefinitionParams) => {
     ensureParsed(params.textDocument.uri);
@@ -197,7 +234,7 @@ export function startLanguageServer(
   // Phase 3
   connection.onCompletion((params: CompletionParams) => {
     ensureParsed(params.textDocument.uri);
-    return handleCompletion(params, index, config);
+    return handleCompletion(params, index, config, support);
   });
   connection.onCompletionResolve((item: CompletionItem) => handleCompletionResolve(item, index));
   connection.onSignatureHelp((params: SignatureHelpParams) => {
@@ -211,7 +248,7 @@ export function startLanguageServer(
   connection.onWorkspaceSymbol((params: WorkspaceSymbolParams) => {
     // Workspace-scoped: there is no document to flush, so flush them all.
     session.flushAll();
-    return handleWorkspaceSymbol(params, index);
+    return handleWorkspaceSymbol(params, index, support);
   });
   connection.languages.semanticTokens.on((params: SemanticTokensParams) => {
     ensureParsed(params.textDocument.uri);
@@ -229,7 +266,7 @@ export function startLanguageServer(
   });
   connection.onCodeAction((params: CodeActionParams) => {
     ensureParsed(params.textDocument.uri);
-    return handleCodeAction(params, index);
+    return handleCodeAction(params, index, support);
   });
   connection.languages.callHierarchy.onPrepare((params: CallHierarchyPrepareParams) =>
     handlePrepareCallHierarchy(params, index));
@@ -248,16 +285,20 @@ export function startLanguageServer(
     return handleInlayHints(params, index);
   });
 
-  // Phase 5
+  // Phase 5. `.pssfmt` lookup stops at a workspace root (and at a VCS root).
+  const styleFiles = () => ({ fs: nodeFileSystem, roots: rootUris.map(uriToPath) });
+  const showConfigError = (message: string) => void connection.window.showErrorMessage(message);
   connection.onDocumentFormatting((params) => {
     ensureParsed(params.textDocument.uri);
-    return handleFormatting(params, index, config);
+    return handleFormatting(params, index, config, styleFiles(), showConfigError);
   });
   connection.onDocumentRangeFormatting((params) => {
     ensureParsed(params.textDocument.uri);
-    return handleRangeFormatting(params, index, config);
+    return handleRangeFormatting(params, index, config, styleFiles(), showConfigError);
   });
   connection.onCodeLens((params: CodeLensParams) => {
+    // Not advertised in this case, but a client may ask anyway.
+    if (!initOptions.vscodeCommands) return [];
     ensureParsed(params.textDocument.uri);
     return handleCodeLens(params, index);
   });
@@ -268,7 +309,7 @@ export function startLanguageServer(
       if (!event.uri.endsWith('.pss')) continue;
       if (event.type === 3 /* Deleted */) {
         session.didDeleteOnDisk(event.uri);
-      } else if (event.uri.startsWith('file://')) {
+      } else if (inWorkspace(event.uri) || index.getText(event.uri) !== undefined) {
         const text = nodeFileSystem.readFile(uriToPath(event.uri));
         if (text !== undefined) session.didChangeOnDisk(event.uri, text);
       }

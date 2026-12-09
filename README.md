@@ -2,6 +2,21 @@
 
 Language support for the Accellera Portable Stimulus Standard (PSS) 3.1.
 
+Files are parsed by [pssparser](https://github.com/PSSTools/pssparser) 3.8.0,
+compiled to WebAssembly and run inside the extension: no Python, Java or
+native build is needed.
+
+## PSS 3.1
+
+- Every 3.1 keyword is coloured; annotations (`@name`), template regions in
+  `"""` strings (`{{ }}`, `{% %}`), exec tags and 3.1 number literals too.
+- Annotations, generic constraints, `mutable`/`instance`/`numeric`/`soft`,
+  action initializers (`{.f = v}`) and names inside template regions get
+  outline entries, hover, completion and go-to-definition.
+- Deprecated constructs (`dynamic constraint`, brace-less `compile if`,
+  `.size`/`.sum` without parentheses) are warnings, and diagnostics link to
+  their documentation and cite the LRM sections.
+
 ## Features
 
 **Navigation**
@@ -18,11 +33,13 @@ Language support for the Accellera Portable Stimulus Standard (PSS) 3.1.
 - Rename symbol across workspace (`F2`)
 - Code actions -- import suggestions for unresolved types
 - 44 snippets covering all PSS constructs
-- Document formatting
+- Document formatting: the layout rules of `pssfmt`, styled by the nearest
+  `.pssfmt` file; comments and strings are kept as written, and a file that
+  does not parse is left alone
 
 **Analysis**
-- Syntax diagnostics (real-time ANTLR4 parsing)
-- Semantic diagnostics (undefined types, duplicates, circular inheritance)
+- Syntax and semantic diagnostics from pssparser as you type (unknown types,
+  duplicates, circular inheritance, deprecations)
 - Configurable lint rules
 - Semantic tokens for AST-aware syntax highlighting
 - Inlay hints for template parameters
@@ -53,22 +70,33 @@ Language support for the Accellera Portable Stimulus Standard (PSS) 3.1.
 ## Configuration
 
 Create `.pssconfig.json` in your workspace root for project settings
-(include/exclude globs, formatting, lint rules). See
-[docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+(which files to index, formatting and lint rules). See
+[docs/reference/configuration.rst](docs/reference/configuration.rst).
 
-## CLI
+## Other editors
 
-Check PSS files from the command line:
+The language server behind this extension is published on its own as
+[`@psstools/pss-language-server`](https://www.npmjs.com/package/@psstools/pss-language-server).
+It works with any LSP client, including Neovim, Emacs and Helix:
 
-```bash
-npx pss-check src/
+```sh
+npm install -g @psstools/pss-language-server
 ```
 
-See [docs/CLI.md](docs/CLI.md).
+This installs `pss-ls`; have your editor start `pss-ls --stdio` for `*.pss`
+files. The [package README](server/README.md) has the setup for each editor.
+
+## Command-line checking
+
+To check PSS files from the command line or in CI, use the `pssparser`
+command from the pssparser Python package (`pip install pssparser`).
 
 ## Development
 
-See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) for build instructions.
+`npm run bootstrap` installs the prebuilt pssparser package (the default);
+`npm run bootstrap:source` builds the parser from source instead (needs Java
+and a C++ toolchain). See
+[docs/development/contributing.rst](docs/development/contributing.rst) for build instructions.
 
 ## Requirements
 

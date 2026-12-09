@@ -1,0 +1,14 @@
+a1 { .x = 3, .|
+Field x -- field
+Field y -- field
+Field b -- field
+
+a2[1][2] { .|
+Field x -- field
+Field y -- field
+Field b -- field
+
+do Inner { .|
+Field x -- field
+Field y -- field
+Field b -- field

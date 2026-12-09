@@ -1,0 +1,5 @@
+4:20: warning[LINT601]: 'compile if' branch without enclosing braces is deprecated (deprecated)
+7:28: warning[LINT603]: dynamic constraints are deprecated; write 'constraint dc()', a generic constraint with no parameters (LRM 7.9.2.4, 13.1.1) (deprecated)
+8:27: warning[LINT603]: the array property 'size' is deprecated; call 'size()' instead (LRM 7.9.2.4, 13.1.1) (deprecated)
+9:29: warning[LINT603]: the array property 'sum' is deprecated; call 'sum()' instead (LRM 7.9.2.4, 13.1.1) (deprecated)
+10:20: warning[LINT602]: traversal of dynamic constraint 'dc' is deprecated (13.1.1); declare it as a generic constraint, 'constraint dc() { ... }' (deprecated)

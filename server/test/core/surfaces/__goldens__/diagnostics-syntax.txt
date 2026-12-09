@@ -1,1 +1,1 @@
-3:1: error[syntax-error]: mismatched input '<EOF>' expecting {',', ';'}
+1:15: error[PSS021]: unclosed '{' for component 'top'

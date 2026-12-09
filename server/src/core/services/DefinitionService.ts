@@ -8,6 +8,7 @@ import {
   Component,
   Struct,
   Field,
+  ProceduralStmtDataDeclaration,
   FieldCompRef,
   FieldRef,
   FieldClaim,
@@ -28,12 +29,13 @@ import {
   ActivityActionTypeTraversal,
   SymbolScope,
   RootSymbolScope,
-} from '../ast/generated';
-import { DefinitionResult } from '../types/DefinitionResult';
-import { SourcePosition } from '../types/SourcePosition';
-import { WorkspaceIndex } from '../index/WorkspaceIndex';
-import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils';
-import { findSymbolScope, resolveTypeAtPosition } from '../analysis/SymbolLookup';
+} from '../ast/generated/index.js';
+import { DefinitionResult } from '../types/DefinitionResult.js';
+import { SourcePosition } from '../types/SourcePosition.js';
+import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
+import { execTagFieldDecl, findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, getNodeName, isGenericConstraint } from '../ast/ASTUtils.js';
+import { declarationOf, findSymbolScope, resolveTypeAtPosition } from '../ast/SymbolLookup.js';
+import { lspChar } from '../ast/SourceLoc.js';
 
 /**
  * Given a position in a file, find the declaration location of the
@@ -48,11 +50,41 @@ export function getDefinition(
   const ast = index.getAST(uri);
   if (!ast) return [];
 
+  const root = index.getSymbolRoot();
+  if (!root) return [];
+
+  // `@a` names an annotation type; resolve that before the element it annotates.
+  const annotation = findAnnotationAtPosition(ast, position);
+  if (annotation?.type) {
+    const res = resolveTypeIdentifierAtPosition(annotation.type, position, root, index);
+    return res ? [res] : [];
+  }
+
+  // A call of a generic constraint goes to the declaration pssparser linked
+  // it to: the nearest one by name, so an override in a subtype wins. A
+  // field reference does the same; this covers `.f` in an action
+  // initializer `{.f = v}`, whose field lives in another action's type.
+  // Template regions (`{{x}}`, `{% repeat (i : 4) %}{{i}}`) resolve the same
+  // way; `.f` in an exec tag `tag_s{.f = v}` is looked up by hand.
+  const ref = findExprIdAtPosition(ast, position);
+  const decl = ref ? ref.decl ?? execTagFieldDecl(ast, ref) : null;
+  if (ref && decl && (isGenericConstraint(decl)
+    || ((decl instanceof Field || decl instanceof ProceduralStmtDataDeclaration)
+      && decl.name !== ref))) {
+    const name = decl.name?.location;
+    const loc = name && name.lineno >= 0 ? name : decl.location;
+    const fileUri = loc.lineno >= 0 ? index.getUriForFileId(loc.fileid) : undefined;
+    return fileUri ? [{
+      uri: fileUri,
+      range: {
+        start: { line: loc.lineno - 1, character: lspChar(loc) },
+        end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : 1) },
+      },
+    }] : [];
+  }
+
   const node = findNodeAtPosition(ast, position);
   if (!node) return [];
-
-  const analysisResult = index.getAnalysisResult();
-  if (!analysisResult) return [];
 
   const results: DefinitionResult[] = [];
 
@@ -64,8 +96,8 @@ export function getDefinition(
       results.push({
         uri: fileUri,
         range: {
-          start: { line: loc.lineno - 1, character: loc.linepos },
-          end: { line: loc.lineno - 1, character: loc.linepos + (loc.extent > 0 ? loc.extent : 1) },
+          start: { line: loc.lineno - 1, character: lspChar(loc) },
+          end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : 1) },
         },
       });
     }
@@ -73,21 +105,21 @@ export function getDefinition(
   }
 
   // Try to resolve type references
-  const typeResult = resolveTypeReference(node, position, analysisResult.root, index);
+  const typeResult = resolveTypeReference(node, position, root, index);
   if (typeResult) {
     results.push(typeResult);
     return results;
   }
 
   // Try field type references
-  const fieldResult = resolveFieldTypeReference(node, analysisResult.root, index);
+  const fieldResult = resolveFieldTypeReference(node, root, index);
   if (fieldResult) {
     results.push(fieldResult);
     return results;
   }
 
   // Try super type references
-  const superResult = resolveSuperTypeReference(node, analysisResult.root, index);
+  const superResult = resolveSuperTypeReference(node, root, index);
   if (superResult) {
     results.push(superResult);
     return results;
@@ -178,8 +210,8 @@ function resolveTypeIdentifierAtPosition(
   return {
     uri: fileUri,
     range: {
-      start: { line: loc.lineno - 1, character: loc.linepos },
-      end: { line: loc.lineno - 1, character: loc.linepos + (loc.extent > 0 ? loc.extent : 1) },
+      start: { line: loc.lineno - 1, character: lspChar(loc) },
+      end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : 1) },
     },
   };
 }
@@ -193,10 +225,9 @@ function resolveTypeIdentifierToDefinition(
 
   const name = typeId.elems.map(e => e.id?.id ?? '').join('::');
   const scope = findSymbolScope(name, root);
-  if (!scope?.target) return null;
+  if (!scope) return null;
 
-  const target = scope.target as ScopeChild;
-  const loc = target.location;
+  const loc = declarationOf(scope).location;
   if (!loc || loc.lineno < 0) return null;
 
   const fileUri = index.getUriForFileId(loc.fileid);
@@ -205,8 +236,8 @@ function resolveTypeIdentifierToDefinition(
   return {
     uri: fileUri,
     range: {
-      start: { line: loc.lineno - 1, character: loc.linepos },
-      end: { line: loc.lineno - 1, character: loc.linepos + (loc.extent > 0 ? loc.extent : 1) },
+      start: { line: loc.lineno - 1, character: lspChar(loc) },
+      end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : 1) },
     },
   };
 }

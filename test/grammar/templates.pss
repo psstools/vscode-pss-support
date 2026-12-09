@@ -1,0 +1,60 @@
+# SYNTAX TEST "source.pss" "PSS 3.1 annotations, template regions and exec tags"
+
+# Scope assertions for the hand-written (not generated) grammar entries:
+# `annotations`, `templates` and `exec-tag` in syntaxes/pss.tmLanguage.json.
+
+annotation my_ann {
+#^^^^^^^^^ storage.type.pss
+    int level;
+}
+
+component pss_top {
+    @my_ann(level=1)
+#   ^ meta.annotation.pss punctuation.definition.annotation.pss
+#    ^^^^^^ meta.annotation.pss storage.type.annotation.pss
+    @pkg::my_ann
+#   ^ punctuation.definition.annotation.pss
+#    ^^^^^^^^^^^ storage.type.annotation.pss
+
+    action A {
+        exec body C = my_tag : """
+#       ^^^^ keyword.other.exec.pss
+#            ^^^^ support.constant.exec.pss
+#                     ^^^^^^ entity.name.tag.exec.pss
+#                            ^ - entity.name.tag.exec.pss
+            x = {{ addr + 1 }};
+#               ^^ punctuation.section.embedded.begin.template.pss
+#                  ^^^^ meta.template.expression.pss
+#                       ^ keyword.operator.arithmetic.pss
+#                           ^^ punctuation.section.embedded.end.template.pss
+            {% if (flag) %}
+#           ^^ meta.template.statement.pss punctuation.section.embedded.begin.template.pss
+#                        ^^ punctuation.section.embedded.end.template.pss
+            {%%}
+#           ^^^^ punctuation.section.embedded.template.pss
+            {# a template comment #}
+#           ^^^^^^^^^^^^^^^^^^^^^^^^ comment.block.template.pss
+        """;
+
+        exec body SV = pkg::sv_tag {.a = 1} : """
+#                      ^^^^^^^^^^^ entity.name.tag.exec.pss
+            y = {{ val }};
+#               ^^ punctuation.section.embedded.begin.template.pss
+        """;
+
+        exec file "out.c" = file_tag : """
+#       ^^^^ keyword.other.exec.pss
+#            ^^^^ support.constant.exec.pss
+#                 ^^^^^^^ string.quoted.double.pss
+#                           ^^^^^^^^ entity.name.tag.exec.pss
+            int v = {{ val }};
+#                   ^^ punctuation.section.embedded.begin.template.pss
+        """;
+    }
+}
+
+string s = """ plain {{ text }} """;
+#          ^^^ string.quoted.triple.pss
+#                    ^^ punctuation.section.embedded.begin.template.pss
+string d = "no {{ template }} here";
+#               ^^ string.quoted.double.pss - punctuation.section.embedded.begin.template.pss

@@ -1,4 +1,6 @@
-# CI for psstools/vscode-pss-support.
+# CI for psstools/vscode-pss-support: the VS Code extension, and the language
+# server it ships, which is also published to npm as
+# @psstools/pss-language-server.
 #
 # THE ONLY VS CODE MARKETPLACE PUBLISHER IN THE ESTATE, and the reason this
 # repository is the first one converted in Phase 9. A Marketplace version is
@@ -6,16 +8,46 @@
 # mistaken release can at least be hidden. The Marketplace has no yank -- an
 # extension version, once accepted, is what users on that channel receive.
 #
-# Before this commit `vsce publish` was conditional on a push to master. This
-# repository is about to join a five-minute bidirectional mirror, where "a push
-# to master" is something a cron performs on someone else's commit. A mirror
-# operation must never be a publishing operation, which is the rule this whole
+# Before Phase 9 `vsce publish` was conditional on a push to master. This
+# repository joined a five-minute bidirectional mirror, where "a push to
+# master" is something a cron performs on someone else's commit. A mirror
+# operation must never be a publishing operation, which is the rule that whole
 # migration exists to establish.
+#
+# THE SHAPE, which is psstools/pssparser's and deliberately so -- build and
+# test always, release on a tag, and the tag IS the version:
+#
+#   * every job below runs on every push and every PR.
+#   * `server-package` stamps the version from the tag (a 0.0.<YYYYMMDD> date
+#     stamp otherwise), packs the language server, tests the tarball as
+#     installed, and uploads it.
+#   * `build` stamps the same version, packages a VSIX around THAT tarball,
+#     and uploads it -- always, so a PR run leaves an installable build
+#     behind.
+#   * `publish-npm` and then `publish` are terminal jobs gated on a `v*` tag
+#     AND the release-authority switch. They `need` every build, test and
+#     docs job, so nothing is released past a red anything, and they upload
+#     the artifacts the build jobs produced rather than repackaging their own.
+#
+# ONE TAG RELEASES BOTH, at one version (lockstep). npm goes first, so a
+# failure part-way leaves a server on npm with no VSIX, which is harmless,
+# and never a VSIX whose server npm does not have.
+#
+# TAGGING IS THE ENTIRE RELEASE PROCEDURE. There is no version to bump first:
+# package.json and server/package.json hold a 0.0.0 placeholder and CI
+# substitutes (scripts/stamp-version.mjs). Two steps carried the old contract
+# -- a check that the tag matched a hand-edited package.json, and a publish
+# step inside `build` -- and both are gone; see the stamp script and the note
+# above `publish` for what replaced each.
 
 name: CI
 on:
   push:
     branches: ['**']
+    # EXPLICIT, because the moment `branches:` is present a bare `push:` no
+    # longer matches tags -- and a release here IS a tag. Without this line the
+    # publish job below is unreachable and nothing says so.
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -65,30 +97,57 @@ jobs:
                 exit 0 ;;
             esac
           fi
-          auth=$(printf '%s' "$body" | python3 -c 'import json,os,sys; d=json.load(sys.stdin); r=os.environ["GITHUB_REPOSITORY"]; print(d["repos"].get(r) or d["orgs"].get(r.split("/")[0]) or d["default"])')
+          # CASE-FOLDED, and on this forge that is load-bearing rather than
+          # defensive. The repository is `PSSTools/vscode-pss-support` on
+          # GitHub and `psstools/vscode-pss-support` on Forgejo, and
+          # $GITHUB_REPOSITORY carries whichever the host thinks it is.
+          # sync-policy.toml emits lowercase keys, so an exact-match lookup
+          # MISSES and silently falls through to d["default"] -- returning an
+          # authority this repository never pinned, with no error and no clue
+          # in the log.
+          #
+          # Verified on 2026-09-14: neither `repos` nor `orgs` pins this
+          # repository today, so the lookup lands on the default either way and
+          # the switch says "github" by accident rather than by intent. That is
+          # exactly the condition under which this goes unnoticed -- the wrong
+          # answer coincides with the right one until the day someone pins this
+          # repo, or the default moves, and then an unyankable publisher is the
+          # thing reading the wrong switch. pssparser's gate has carried the
+          # .lower() since 3.1.x; this copy was short.
+          auth=$(printf '%s' "$body" | python3 -c 'import json,os,sys; d=json.load(sys.stdin); r=os.environ["GITHUB_REPOSITORY"].lower(); print(d["repos"].get(r) or d["orgs"].get(r.split("/")[0]) or d["default"])')
           echo "release authority for $GITHUB_REPOSITORY: $auth"
           echo "authority=$auth" >> "$GITHUB_OUTPUT"
 
   # ---------------------------------------------------------------------- #
-  # server/src/generated/ (ANTLR parser, from src/PSS*.g4) and
-  # server/src/core/ast/generated/ (AST classes, from ast/*.yaml) are DERIVED
-  # FROM pssparser and are no longer tracked in git.
+  # A CANARY. NOTHING IN THIS WORKFLOW DEPENDS ON THIS JOB.
   #
-  # Deriving them here rather than committing them is the point: the PSS
-  # language moves, and an upstream grammar or AST change SHOULD turn this red.
-  # While they were committed, the parser sat 24 tokens behind the grammar for
-  # three weeks and every job stayed green, because the committed copy
-  # satisfied every consumer and nothing compared it against its source.
+  # The server consumes @psstools/pssparser from the npm registry -- a version
+  # range in server/package.json, resolved and integrity-pinned by
+  # server/package-lock.json. Every other job just runs `npm install`.
   #
-  # No pssparser version is pinned, deliberately. Breakage here is the signal.
+  # This job still builds upstream pssparser FROM SOURCE and parses with the
+  # result, and it is kept for exactly one reason: to be the thing that goes
+  # red when upstream breaks. That signal is why the job it replaced
+  # (`generate`, which ran ANTLR over src/PSS*.g4 into server/src/generated/)
+  # was a build and not a vendored blob -- while the parser was committed it
+  # sat 24 tokens behind the grammar for three weeks and every job stayed
+  # green. No version is pinned here, deliberately; the published package the
+  # rest of the workflow installs is pinned, and those two facts are the point.
   #
-  # Generated once and shared as an artifact: five jobs need these sources, and
-  # generating in each would mean five ivpm fetches and five JVM installs per
-  # push. `test-client`, `test-contributions` and the grammar tests do not
-  # touch server code and stay lightweight.
+  # WHY IT IS NOT ON THE CRITICAL PATH ANY MORE. It used to publish its dist/
+  # as an artifact that four jobs downloaded, because an ivpm fetch, a JDK,
+  # the Emscripten toolchain and a C++ compile is several minutes. Once the
+  # package was published that artifact stopped being consumed -- npm resolves
+  # the registry copy and ignores anything sitting in packages/ -- so the
+  # upload and the four `needs:` edges were removed rather than left to look
+  # load-bearing. A failure here means "upstream changed"; it does not block
+  # the tests or the VSIX, which are built against the released version.
+  #
+  # If this goes red while everything else is green, that is upstream main
+  # diverging from the published 3.x -- triage it, do not silence it.
   # ---------------------------------------------------------------------- #
-  generate:
-    name: Generate parser and AST
+  build-parser:
+    name: Canary - build upstream pssparser from source
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -97,45 +156,61 @@ jobs:
           python-version: '3.12'
       - name: Install ivpm
         run: pip install ivpm
-      # `-a` is anonymous auth. The runner holds no credential for ivpm's
-      # default ['gh', 'ssh'] order, and ssh against the public mirror hangs
-      # rather than failing, so without this the job times out instead of
-      # erroring.
-      - name: Fetch pssparser and its dependencies
-        run: ivpm update -a -d default-dev -j 1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Setup Java (ANTLR is a Java tool)
+      - name: Setup Java (pssparser's C++ front end is generated by ANTLR)
+        # Still a JVM here, and only here. The ANTLR that runs is upstream's,
+        # over upstream's grammar, emitting C++ that goes into the wasm -- not
+        # the TypeScript parser this repository used to generate for itself.
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 11
-      - run: npm install
-      - name: Generate
-        run: npm run generate
-      - name: Check the generated sources are non-empty
-        # ANTLR exits 0 while writing nothing when `-o` and the grammar path
-        # disagree -- which is exactly how the committed parser went stale
-        # unnoticed. Assert the output exists rather than trusting the exit
-        # code, and assert a 3.1 token is present so a silently-empty or
-        # wrong-grammar run cannot pass.
+      # `-a` is anonymous auth. The runner holds no credential for ivpm's
+      # default ['gh', 'ssh'] order, and ssh against the public mirror hangs
+      # rather than failing, so without this the job times out instead of
+      # erroring.
+      #
+      # This one command is the parser build: ivpm installs pssparser's ts/
+      # into the managed node environment as a `file:` dependency, and npm runs
+      # `prepare` on it. There is no separate build step to add here, and
+      # adding one would be a second way to do it.
+      #
+      # `-d source-dev`, AND IT IS THE ONLY JOB THAT USES IT. source-dev is the
+      # dep-set that carries the pssparser source recipe; default-dev -- what
+      # every other job and a bare `ivpm update` get -- deliberately omits it,
+      # because those jobs resolve the published package from the registry.
+      # Pointed at default-dev this job would fetch, build nothing, and fail the
+      # wasm assertion below, which is the correct outcome but a confusing way
+      # to discover a one-word mistake.
+      - name: Fetch pssparser and build it
+        run: ivpm update -a -d source-dev -j 1
+      - name: Check the parser actually built
+        # The wasm binary is the thing that cannot be faked by a partial build:
+        # tsc will happily emit dist/*.js from the TypeScript wrapper alone,
+        # so a cmake failure that `prepare` somehow let through would leave a
+        # dist/ that looks complete and throws at the first parse. Load it and
+        # parse something rather than trusting the file listing.
         run: |
-          test -s server/src/generated/PSSParser.ts \
-            || { echo "::error::no parser generated"; exit 1; }
-          test -s server/src/core/ast/generated/classes.ts \
-            || { echo "::error::no AST generated"; exit 1; }
-          grep -q 'TOK_SOFT' server/src/generated/PSSLexer.tokens \
-            || { echo "::error::generated lexer has no TOK_SOFT -- wrong or stale grammar"; exit 1; }
-          echo "AST classes: $(grep -c '^export class' server/src/core/ast/generated/classes.ts)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: generated-sources
-          path: |
-            server/src/generated/
-            server/src/core/ast/generated/
-          if-no-files-found: error
-          retention-days: 1
+          wasm=packages/pssparser/ts/dist/wasm/pssparser.wasm
+          test -s "$wasm" || { echo "::error::no wasm at $wasm"; exit 1; }
+          echo "wasm: $(wc -c < "$wasm") bytes"
+          node --input-type=module -e '
+            import { createParser } from "./packages/pssparser/ts/dist/index.js";
+            const p = await createParser();
+            p.parseSources([{ name: "ci.pss", content: "component c { action a {} }" }]);
+            p.link();
+            const errs = p.markers.filter((m) => m.severity === "error");
+            if (errs.length) { console.error(`::error::${errs[0].message}`); process.exit(1); }
+            if (p.userUnits().length !== 1) { console.error("::error::no units"); process.exit(1); }
+            p.dispose();
+            console.log("parser loads, parses and links");
+          '
+      # NO upload-artifact STEP, deliberately. This job's output is consumed by
+      # nobody: the jobs that used to download it install the published package
+      # instead. What is asserted here is that upstream still builds and still
+      # parses -- the exit status is the whole product.
 
   docs:
     runs-on: ubuntu-latest
@@ -148,6 +223,26 @@ jobs:
           python-version: '3.12'
       - name: Install ivpm
         run: pip install ivpm
+      # NODE AND A JDK IN A DOCS JOB. This job wants Sphinx, which arrives in
+      # the venv through pssparser; but `ivpm update` also installs pssparser's
+      # ts/ and npm runs its `prepare` hook, which compiles the C++ core to
+      # WebAssembly. So this job pays for a parser build it will never use, and
+      # without a JDK on PATH it fails partway through one.
+      #
+      # Declared rather than inherited: ubuntu-latest happens to ship both, and
+      # a docs job that builds only because of what an image happens to
+      # preinstall is a job that breaks on an image refresh, in a place with no
+      # obvious connection to the change.
+      #
+      # The waste is real and is not fixable here -- it needs a dep-set in
+      # ivpm.yaml that carries the Python content without the node content.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 11
       - name: Fetch packages
         run: ivpm update -a -d default-dev -j 1
       - name: Build HTML docs
@@ -178,120 +273,507 @@ jobs:
           echo "generated pages: $(find docs/_build/html -name '*.html' | wc -l)"
 
 
+  # ---------------------------------------------------------------------- #
+  # THE LANGUAGE SERVER AS AN npm PACKAGE: packed once, here, and every later
+  # use of it -- the package tests, the VSIX, the npm release -- takes this
+  # tarball rather than packing its own. What is tested is then byte for byte
+  # what ships, in both places it ships.
+  # ---------------------------------------------------------------------- #
+  server-package:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.stamp.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Stamp version
+        # THE ONE PLACE THE VERSION IS WORKED OUT. `build` takes it from this
+        # job's output rather than working it out again: a dev version is the
+        # date, and two jobs can run either side of midnight UTC. See the
+        # script for the version rules.
+        id: stamp
+        run: node scripts/stamp-version.mjs
+      - name: Install dependencies
+        working-directory: server
+        run: npm install
+      - name: Pack the server
+        # `prepack` does a clean build, so this packs fresh output.
+        working-directory: server
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/server-dist"
+          npm pack --pack-destination "$RUNNER_TEMP/server-dist"
+      - name: Check the tarball
+        # The same checks `publish-npm` makes before the upload, made here as
+        # well so a broken package fails the PR that broke it rather than the
+        # release. Everything lands in $RUNNER_TEMP, outside the checkout.
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP"
+          n=$(ls -1 server-dist/*.tgz | wc -l)
+          [ "$n" -eq 1 ] || { echo "::error::expected one tarball from npm pack, found $n"; exit 1; }
+          tgz=$(ls -1 server-dist/*.tgz)
+          if [ "$(basename "$tgz")" != "psstools-pss-language-server-${VERSION}.tgz" ]; then
+            echo "::error::$(basename "$tgz") is not psstools-pss-language-server-${VERSION}.tgz"
+            exit 1
+          fi
+          tar -tzf "$tgz" > files.txt
+          tar -xzOf "$tgz" package/package.json > manifest.json
+          node -e '
+            const fs = require("fs");
+            const fail = (m) => { console.error(`::error::${m}`); process.exit(1); };
+            const p = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+            if (p.name !== "@psstools/pss-language-server") fail(`tarball is ${p.name}`);
+            if (p.version !== process.env.VERSION) fail(`tarball is version ${p.version}, expected ${process.env.VERSION}`);
+            const files = fs.readFileSync("files.txt", "utf8").split("\n").filter(Boolean)
+              .map((f) => f.replace(/^package\//, ""));
+            for (const need of ["package.json", "README.md", "LICENSE", "out/server.js", "out/cli/pss-ls.js"]) {
+              if (!files.includes(need)) fail(`no ${need} in the tarball`);
+            }
+            const stray = files.filter((f) => /^(src|test|bench)\//.test(f) || f.endsWith(".ts"));
+            if (stray.length) fail(`the tarball ships ${stray.length} source or test files, e.g. ${stray[0]}`);
+            console.log(`tarball OK: ${p.name}@${p.version}, ${files.length} files`);
+          '
+          echo "PSS_LS_TARBALL=$RUNNER_TEMP/$tgz" >> "$GITHUB_ENV"
+      - name: Test the installed package
+        # Installs the tarball outside the repo, the way a user does, and runs
+        # the bin over stdio. Its dependencies come from the registry at the
+        # newest versions in range, as they would for `npm i -g`: that is what
+        # an npm user gets, and the lockfile is not in the tarball.
+        run: npm run test:package
+      - name: Upload the tarball
+        # The name carries the run and commit, which a dev version cannot (see
+        # the stamp script). The tarball inside is named for its version alone.
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-tgz-${{ env.VERSION }}-r${{ github.run_number }}-g${{ env.SHORT_SHA }}
+          path: ${{ runner.temp }}/server-dist/*.tgz
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------- #
+  # A REAL NEOVIM against the packed server: starts `pss-ls`, gets its
+  # diagnostics, goes to a definition in another file.
+  #
+  # NON-BLOCKING FOR NOW (continue-on-error), and nothing needs it. It depends
+  # on a third-party editor release and on timing in a headless editor; it
+  # joins the release's `needs` once it has proven stable.
+  #
+  # NVIM_BIN makes it a real test: with it set, a Neovim that does not run
+  # fails the test rather than skipping it, so this job cannot go green by
+  # testing nothing.
+  # ---------------------------------------------------------------------- #
+  test-neovim:
+    needs: server-package
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    env:
+      # The release it was first run against. The distro package is older than
+      # the 0.11 the test needs.
+      NVIM_VERSION: v0.12.5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download the server tarball
+        uses: actions/download-artifact@v4
+        with:
+          pattern: server-tgz-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/server-dist
+      - name: Install Neovim
+        run: |
+          set -eu
+          curl -fsSL -o nvim.tar.gz \
+            "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/nvim-linux-x86_64.tar.gz"
+          tar -xzf nvim.tar.gz
+          echo "NVIM_BIN=$PWD/nvim-linux-x86_64/bin/nvim" >> "$GITHUB_ENV"
+          nvim-linux-x86_64/bin/nvim --version | head -1
+      - name: Install dependencies
+        working-directory: server
+        run: npm install
+      - name: Run the Neovim test
+        run: |
+          set -eu
+          export PSS_LS_TARBALL=$(ls -1 "$RUNNER_TEMP"/server-dist/*.tgz)
+          npm run test:package -- --reporter=verbose test/package/neovim.test.ts
+
   build:
-    needs: gate
+    # THE VSIX IS BUILT AROUND THE SERVER TARBALL `server-package` tested and
+    # uploaded -- the bytes `publish-npm` will upload -- so the extension and
+    # the npm package cannot ship different servers.
+    #
+    # NO `needs: gate`. `publish` declares that edge and is the only job that
+    # reads the switch; here it would only park the build behind a curl to
+    # dvkit.org.
+    needs: server-package
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # WAS: a raw `git clone --depth=1` of zuspec/zuspec-fe-pss.
+      # NO PYTHON, NO IVPM, NO JDK IN THIS JOB, and the absence is worth a note
+      # because all three used to be here.
       #
-      # That checkout was retired upstream, and it left this job fetching its
-      # grammar by a mechanism no other job used: `docs` and `lint` resolve
-      # dependencies through ivpm, `build` cloned a URL. Two mechanisms meant
-      # they could disagree about which parser source the tree was built from,
-      # and after the retirement they did -- ivpm fetched pssparser while this
-      # job still generated the parser from the old grammar.
+      # This job's history is a list of mechanisms for getting a parser: a raw
+      # `git clone --depth=1` of zuspec/zuspec-fe-pss, then `npm run generate`
+      # over an ANTLR grammar, then an `ivpm update` that compiled pssparser's
+      # C++ core to wasm. Each was a second way of doing what another job
+      # already did, and twice they disagreed about which parser source the
+      # tree was built from.
       #
-      # ivpm.yaml is now the single declaration of that dependency. `-a` is
-      # anonymous auth: the runner holds no credential for the default
-      # ['gh', 'ssh'] order, and an ssh attempt against the public mirror hangs
-      # rather than failing, so this would time out instead of erroring.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install ivpm
-        run: pip install ivpm
-      - name: Fetch packages
-        run: ivpm update -a -d default-dev -j 1
+      # There is one mechanism left and it is npm's: server/package.json names
+      # a version range, server/package-lock.json pins the resolved tarball and
+      # its integrity hash, `npm install` fetches it. Nothing this job packages
+      # comes from packages/, so nothing needs to fetch packages/.
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Setup Java (for ANTLR grammar generation)
-        uses: actions/setup-java@v4
+      - name: Stamp version
+        # `server-package`'s version, passed in rather than worked out again
+        # (see the note there). The vscode:prepublish guard then checks that
+        # the server in the VSIX carries it too.
+        run: node scripts/stamp-version.mjs "${{ needs.server-package.outputs.version }}"
+      - name: Download the server tarball
+        # Into $RUNNER_TEMP, NOT the checkout: vsce packages the checkout, and
+        # a tarball sitting in it ships inside the VSIX. (package:vsix's content
+        # check refuses any .tgz, which is how that was found.)
+        uses: actions/download-artifact@v4
         with:
-          distribution: temurin
-          java-version: 11
+          pattern: server-tgz-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/server-dist
+      # WHAT SHIPS IS THE PUBLISHED PARSER, not a locally built one. The VSIX
+      # carries the language server as its npm package, installed from the
+      # tarball into client/node_modules (see the Package step), and that
+      # install fetches @psstools/pssparser from the registry at the version
+      # server/package-lock.json pins. The script pins it: a lockfile never
+      # ships in a tarball, so the tarball alone would take the newest release
+      # in range.
+      #
+      # This job used to build the parser itself, on the reasoning that what
+      # ships must be built from what was fetched. That reasoning is now served
+      # better by the release: an integrity-pinned tarball is a stronger
+      # statement about what shipped than a rebuild on the runner. It also has
+      # to be this way -- a source build reaches node_modules as a SYMLINK into
+      # packages/, and vsce cannot package a symlinked directory at all (`not a
+      # file`, after secretlint EISDIRs on it first). The published package
+      # arrives as a real directory.
       - name: Install dependencies
         run: npm install
-      # This job derives its own sources rather than downloading the `generate`
-      # job's artifact, because `vsce package` below runs `vscode:prepublish` ->
-      # `npm run build` -> `npm run generate`. The packaged extension is built
-      # from pssparser sources by construction; a downloaded artifact would be
-      # silently overwritten by that step anyway.
-      - name: Generate parser and AST from pssparser sources
-        run: npm run generate
-      - name: Build
-        run: npm run compile
-      - name: Install vsce
-        run: npm install -g @vscode/vsce
       - name: Package extension
-        run: vsce package
-      - name: Check the tag matches the package version
-        # Only on a tag, and BEFORE the publish step, because `vsce publish`
-        # takes its version from package.json and ignores the tag entirely.
-        # Tagging v0.4.0 while package.json still says 0.3.0 would publish
-        # 0.3.0 under the name of a release that is not it -- and, the
-        # Marketplace having no yank, that is not correctable afterwards.
-        #
-        # It CHECKS rather than rewrites, deliberately. A rewrite makes the
-        # published artifact differ from the commit it claims to be built
-        # from; for an extension shipped to users, the committed version is
-        # the thing that should be authoritative.
-        if: startsWith(github.ref, 'refs/tags/v')
+        # `npm run package:vsix`, not `vsce package`: it builds the extension,
+        # installs the server tarball into client/ as a real directory (vsce
+        # cannot package the file:../server link a checkout has), packages
+        # with the vsce version root package-lock.json pins, and checks the
+        # VSIX's contents. PSS_LS_TARBALL makes it use the downloaded tarball
+        # rather than pack its own. PSS_VSIX_NO_RESTORE skips putting the link
+        # back afterwards; nothing here needs it.
+        env:
+          PSS_VSIX_NO_RESTORE: '1'
         run: |
-          tag="${GITHUB_REF#refs/tags/v}"
-          pkg=$(node -p "require('./package.json').version")
-          echo "tag=$tag  package.json=$pkg"
-          if [ "$tag" != "$pkg" ]; then
-            echo "::error::tag v$tag does not match version $pkg in package.json"
+          set -eu
+          n=$(ls -1 "$RUNNER_TEMP"/server-dist/*.tgz | wc -l)
+          [ "$n" -eq 1 ] || { echo "::error::expected one server tarball, found $n"; exit 1; }
+          PSS_LS_TARBALL=$(ls -1 "$RUNNER_TEMP"/server-dist/*.tgz) npm run package:vsix
+      - name: Upload the VSIX
+        # EVERY BUILD, not just tagged ones. On a tag this is the artifact the
+        # publish job uploads to the Marketplace; on a branch or a PR it is the
+        # build someone can install to try the change, which is the thing most
+        # often wanted from a run here and previously was not kept at all.
+        #
+        # THE ARTIFACT NAME CARRIES WHAT THE VERSION CANNOT. Two dev builds on
+        # one day share a version (see the stamp script), so the run number and
+        # the commit go here, where there is no format to satisfy. The VSIX
+        # inside is still named for its version alone.
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix-${{ env.VERSION }}-r${{ github.run_number }}-g${{ env.SHORT_SHA }}
+          path: '*.vsix'
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------- #
+  # THE npm RELEASE of @psstools/pss-language-server. Gated exactly as
+  # `publish` is (see the note there), and `publish` needs it: npm goes first.
+  # A failure between the two then leaves a server on npm with no VSIX, which
+  # is harmless, never a VSIX whose server version npm does not have. It is
+  # also retryable: "Re-run failed jobs" re-runs `publish` and not this job,
+  # which succeeded.
+  #
+  # AN npm VERSION CAN NEVER BE REUSED, even after an unpublish, so this is as
+  # unrecoverable as the Marketplace. Treat it the same way: check the
+  # artifact, then upload it unconditionally. Nothing asks the registry first
+  # (pssparser's release showed npm's read path lagging its write path by
+  # minutes), so re-running THIS job after a successful upload goes red on
+  # EPUBLISHCONFLICT, and should.
+  #
+  # NO CHECKOUT, for the reason given above `publish`: what is uploaded is the
+  # tarball `server-package` tested, not a repack.
+  # ---------------------------------------------------------------------- #
+  publish-npm:
+    # `needs: gate` is declared below; without it the authority reads as the
+    # empty string and this job silently never runs.
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && needs.gate.outputs.authority == 'github' }}
+    needs:
+      - gate
+      - server-package
+      - build
+      - lint
+      - typecheck
+      - test-core
+      - test-lsp
+      - test-client
+      - test-contributions
+      - test-bench
+      - docs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # For --provenance only: npm signs a statement linking the package to
+      # this workflow run, through GitHub's OIDC token. Authentication is the
+      # NPM_TOKEN below.
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          # Writes the .npmrc through which npm reads NODE_AUTH_TOKEN. Without
+          # it the upload fails as unauthenticated with the token sitting in
+          # the environment.
+          registry-url: 'https://registry.npmjs.org'
+      - name: Resolve the release version from the tag
+        # The tag verbatim; `server-package` already refused anything that is
+        # not <major>.<minor>.<patch>.
+        run: |
+          set -eu
+          echo "VERSION=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_ENV"
+      - name: Download the server tarball
+        uses: actions/download-artifact@v4
+        with:
+          pattern: server-tgz-*
+          merge-multiple: true
+          path: server-dist
+      - name: Check the tarball
+        # THE LAST POINT BEFORE THE UPLOAD IS PERMANENT, so this asserts
+        # against the archive rather than anything this workflow wrote: the
+        # name and the manifest INSIDE it, which is what npm reads.
+        run: |
+          set -eu
+          n=$(ls -1 server-dist/*.tgz 2>/dev/null | wc -l)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::expected exactly one server tarball to publish, found $n"
+            ls -la server-dist || true
             exit 1
           fi
+          tgz=$(ls -1 server-dist/*.tgz)
+          echo "$(basename "$tgz") ($(wc -c < "$tgz") bytes)"
+          if [ "$(basename "$tgz")" != "psstools-pss-language-server-${VERSION}.tgz" ]; then
+            echo "::error::$(basename "$tgz") is not psstools-pss-language-server-${VERSION}.tgz"
+            exit 1
+          fi
+          tar -xzOf "$tgz" package/package.json > manifest.json
+          node -e '
+            const fs = require("fs");
+            const want = process.env.VERSION;
+            const fail = (m) => { console.error(`::error::${m}`); process.exit(1); };
+            const p = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+            if (p.name !== "@psstools/pss-language-server") fail(`tarball is ${p.name}, expected @psstools/pss-language-server`);
+            if (p.version !== want) fail(`tarball is version ${p.version}, expected ${want}`);
+            if (p.private) fail("the tarball is marked private");
+            console.log(`tarball OK: ${p.name}@${p.version}`);
+          '
+          echo "TGZ_PATH=$tgz" >> "$GITHUB_ENV"
+      - name: Publish to npm
+        # A tarball path, so this uploads the bytes checked above and runs no
+        # lifecycle scripts. --access public because a scoped package is
+        # otherwise restricted, and npm does not ask: a restricted first
+        # publish of a package meant to be public looks like a success.
+        # (publishConfig says both too; the flags do not depend on npm reading
+        # it from inside a tarball.)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -eu
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN is not available to this repository"
+            exit 1
+          fi
+          npm publish "$TGZ_PATH" --access public --provenance
+          echo "published @psstools/pss-language-server ${VERSION}"
 
+  # ---------------------------------------------------------------------- #
+  # THE RELEASE, and it is a JOB rather than a step for one reason: `needs`.
+  #
+  # `vsce publish` used to be the last step of `build`, which needs nothing but
+  # `gate`. lint, typecheck and all five test jobs run independently, so a
+  # fully red suite did not stop a Marketplace publish -- the tests and the
+  # release were simply unrelated. For the estate's only publisher to a
+  # registry with NO YANK, that was the wrong way round.
+  #
+  # The `needs` list below is the fix, and it is exhaustive on purpose: a
+  # release waits on everything that could say no.
+  #
+  # NOT `build-parser`, deliberately. That job is a canary (see its header) and
+  # it builds upstream pssparser's main with nothing pinned. Depending on it
+  # would let an upstream change block a release of code that does not contain
+  # it. If you are adding `needs: build-parser` here, re-read that header.
+  #
+  # NO CHECKOUT, and the absence is the point: what is published is the VSIX
+  # the build job built and this job verified, byte for byte, rather than a
+  # repackage from a second install that merely ought to match. It also takes
+  # the symlink hazard noted in `build` off the table for good.
+  # ---------------------------------------------------------------------- #
+  publish:
+    # Both halves are required and neither is redundant:
+    #
+    #   startsWith(github.ref, 'refs/tags/v')  -- a release is a deliberate
+    #     tag, never a branch push, so no mirrored commit can trigger one.
+    #   needs.gate.outputs.authority == 'github'  -- the master switch at
+    #     https://dvkit.org/.well-known/release-authority.json decides WHICH
+    #     forge releases this repo. Flipping it in sync-policy.toml moves the
+    #     release with no edit to this file.
+    #
+    # `needs: gate` is declared below. Without it this expression reads an
+    # EMPTY STRING, is false forever, and publishes nothing while going green
+    # -- see the note on the gate job.
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && needs.gate.outputs.authority == 'github' }}
+    needs:
+      - gate
+      - publish-npm
+      - build
+      - lint
+      - typecheck
+      - test-core
+      - test-lsp
+      - test-client
+      - test-contributions
+      - test-bench
+      - docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve the release version from the tag
+        # The tag verbatim. The build job already rejected any spelling that is
+        # not <major>.<minor>.<patch>; this job does not re-derive the version
+        # from anything, it only states what the artifact must match.
+        run: |
+          set -eu
+          echo "VERSION=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_ENV"
+      - name: Download the VSIX
+        uses: actions/download-artifact@v4
+        with:
+          pattern: vsix-*
+          merge-multiple: true
+          path: vsix
+      - name: Check the VSIX
+        # THE LAST POINT BEFORE THE UPLOAD IS PERMANENT, so this asserts
+        # against the archive rather than against anything this workflow wrote.
+        # A `needs` edge proves the build job went green, not that it produced
+        # an artifact carrying the tag's version -- and the stamp step going
+        # quietly vacuous is exactly the failure that would otherwise reach
+        # users under the name of a release that is not it.
+        #
+        # ANTI-VACUITY: an empty vsix/ would otherwise reach `vsce publish`
+        # as an unexpanded glob, which reads as a tooling problem rather than
+        # as "the build artifact did not arrive".
+        run: |
+          set -eu
+          n=$(ls -1 vsix/*.vsix 2>/dev/null | wc -l)
+          if [ "$n" -ne 1 ]; then
+            echo "::error::expected exactly one .vsix to publish, found $n"
+            ls -la vsix || true
+            exit 1
+          fi
+          pkg=$(ls -1 vsix/*.vsix)
+          echo "$(basename "$pkg") ($(wc -c < "$pkg") bytes)"
+          if [ "$(basename "$pkg")" != "vscode-pss-support-${VERSION}.vsix" ]; then
+            echo "::error::$(basename "$pkg") is not vscode-pss-support-${VERSION}.vsix"
+            exit 1
+          fi
+          # The filename is vsce's rendering of package.json; the manifest
+          # INSIDE the archive is what the Marketplace actually reads, so check
+          # that too rather than trusting the two to agree.
+          unzip -p "$pkg" extension/package.json > manifest.json
+          node -e '
+            const fs = require("fs");
+            const want = process.env.VERSION;
+            const fail = (m) => { console.error(`::error::${m}`); process.exit(1); };
+            const p = JSON.parse(fs.readFileSync("manifest.json", "utf8"));
+            if (p.name !== "vscode-pss-support") fail(`VSIX is ${p.name}, expected vscode-pss-support`);
+            if (p.publisher !== "matthew-ballance") fail(`VSIX publisher is ${p.publisher}, expected matthew-ballance`);
+            if (p.version !== want) fail(`VSIX manifest is version ${p.version}, expected ${want}`);
+            console.log(`VSIX OK: ${p.publisher}.${p.name}@${p.version}`);
+          '
+          # And the server inside it: the version publish-npm just released.
+          unzip -p "$pkg" extension/client/node_modules/@psstools/pss-language-server/package.json > server.json
+          node -e '
+            const fs = require("fs");
+            const p = JSON.parse(fs.readFileSync("server.json", "utf8"));
+            if (p.version !== process.env.VERSION) {
+              console.error(`::error::the VSIX ships ${p.name}@${p.version}, expected ${process.env.VERSION}`);
+              process.exit(1);
+            }
+            console.log(`server OK: ${p.name}@${p.version}`);
+          '
+          echo "VSIX_PATH=$pkg" >> "$GITHUB_ENV"
       - name: Publish to VS Code Marketplace
-        # WAS: `github.event_name == 'push' && github.ref == 'refs/heads/master'`
-        #
-        # Both halves are required and neither is redundant:
-        #
-        #   startsWith(github.ref, 'refs/tags/v')  -- a release is a deliberate
-        #     tag, never a branch push, so no mirrored commit can trigger one.
-        #   needs.gate.outputs.authority == 'github'  -- the master switch at
-        #     https://dvkit.org/.well-known/release-authority.json decides
-        #     WHICH forge releases this repo. Flipping it in sync-policy.toml
-        #     moves the release with no edit to this file.
-        #
-        # `needs: gate` is declared on the job above. Without it this
-        # expression reads an empty string, is false forever, and publishes
-        # nothing while going green -- see the note on the gate job.
-        if: ${{ startsWith(github.ref, 'refs/tags/v') && needs.gate.outputs.authority == 'github' }}
+        # --packagePath, so this uploads the bytes checked above. Without it
+        # `vsce publish` packages afresh from the working directory -- which
+        # this job does not even have -- and the artifact verified would not be
+        # the artifact shipped.
         env:
           VSCE_PAT: ${{ secrets.VS_MARKETPLACE_PAT }}
         run: |
-          if [ -z "$VSCE_PAT" ]; then
+          set -eu
+          if [ -z "${VSCE_PAT:-}" ]; then
             echo "::error::VS_MARKETPLACE_PAT is not set for this repository"
             exit 1
           fi
-          vsce publish -p "$VSCE_PAT"
+          npm install -g @vscode/vsce
+          vsce publish --packagePath "$VSIX_PATH" -p "$VSCE_PAT"
+          echo "published vscode-pss-support ${VERSION}"
 
+  # ---------------------------------------------------------------------- #
+  # EVERY JOB BELOW IS `npm install` AND NOTHING ELSE. No `needs:`, no
+  # artifact download, no ordering constraint -- they all start at once.
+  #
+  # This used to be a real decision. While the parser was built in-workflow,
+  # each job had to declare whether it needed the artifact, and the answer was
+  # not "does it run npm install" (every job does, through the root
+  # postinstall) but "does anything it runs RESOLVE the parser" -- because a
+  # missing `file:` dependency does not fail an install. npm creates the
+  # symlink anyway, dangling, and exits 0. Getting it wrong was expensive in
+  # one direction (a thirty-second job waiting several minutes on a C++
+  # compile) and silent in the other.
+  #
+  # A registry dependency removes the question. npm either resolves the pinned
+  # tarball or fails the install loudly, so there is no dangling-symlink state
+  # to reason about and no artifact to sequence around. The parser arrives the
+  # same way vscode-languageserver does.
+  #
+  # `build-parser` above is a canary and nothing depends on it -- see its
+  # header. If you find yourself adding `needs: build-parser` to a job here,
+  # that is the sign something has been misunderstood: it exists to fail on its
+  # own, not to feed anyone.
+  # ---------------------------------------------------------------------- #
   lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install ivpm
-        run: pip install ivpm
-      - name: Fetch packages
-        run: ivpm update -a -d default-dev -j 1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # WAS: setup-python, `pip install ivpm` and a full `ivpm update`, for a
+      # parser this job does not lint and cannot see. That fetch now also
+      # builds the wasm, so keeping it would have meant a JDK and an
+      # Emscripten compile in order to run eslint.
       - run: npm install
       - run: npm run lint
 
   test-core:
-    needs: generate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -299,16 +781,10 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Fetch generated parser and AST
-        uses: actions/download-artifact@v4
-        with:
-          name: generated-sources
-          path: server/src/
       - name: Run core tests
         run: npm run test:core
 
   test-lsp:
-    needs: generate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -316,11 +792,6 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Fetch generated parser and AST
-        uses: actions/download-artifact@v4
-        with:
-          name: generated-sources
-          path: server/src/
       - name: Run LSP tests
         run: npm run test:lsp
 
@@ -349,7 +820,6 @@ jobs:
         run: npm run test:grammar
 
   typecheck:
-    needs: generate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -357,18 +827,15 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Fetch generated parser and AST
-        uses: actions/download-artifact@v4
-        with:
-          name: generated-sources
-          path: server/src/
       # Vitest transpiles without typechecking, so type errors in test code are
-      # invisible to the suites above. This is the only step that sees them.
+      # invisible to the suites above. This is the only step that sees them --
+      # and until server/tsconfig.test.json was written it saw nothing at all:
+      # the script named a file that did not exist, so this step had been
+      # failing rather than checking. It covers src/, test/ and bench/.
       - name: Typecheck sources and tests
         run: npm run typecheck
 
   test-bench:
-    needs: generate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -376,10 +843,5 @@ jobs:
         with:
           node-version: 22
       - run: npm install
-      - name: Fetch generated parser and AST
-        uses: actions/download-artifact@v4
-        with:
-          name: generated-sources
-          path: server/src/
       - name: Run benchmarks
         run: npm run test:bench

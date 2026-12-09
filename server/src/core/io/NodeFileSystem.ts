@@ -1,5 +1,5 @@
-import { readFileSync, readdirSync, existsSync, statSync } from 'fs';
-import { IFileSystem } from './IFileSystem';
+import { readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'fs';
+import { IFileSystem } from './IFileSystem.js';
 
 /**
  * Production IFileSystem backed by node's `fs`. Every method swallows errors and
@@ -36,6 +36,14 @@ export class NodeFileSystem implements IFileSystem {
       return statSync(path).isDirectory();
     } catch {
       return false;
+    }
+  }
+
+  realPath(path: string): string {
+    try {
+      return realpathSync(path);
+    } catch {
+      return path;
     }
   }
 }

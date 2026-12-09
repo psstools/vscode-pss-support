@@ -3,11 +3,12 @@ import {
   GlobalScope,
   PackageImportStmt,
   Scope,
-} from '../ast/generated';
-import { Diagnostic } from '../types/Diagnostic';
-import { TextEdit } from '../types/TextEdit';
-import { SourceRange } from '../types/SourceRange';
-import { WorkspaceIndex } from '../index/WorkspaceIndex';
+} from '../ast/generated/index.js';
+import { Diagnostic } from '../types/Diagnostic.js';
+import { TextEdit } from '../types/TextEdit.js';
+import { SourceRange } from '../types/SourceRange.js';
+import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
+import { UNKNOWN_SYMBOL } from '../parser/MarkerDiagnostics.js';
 
 export interface CodeAction {
   title: string;
@@ -30,7 +31,7 @@ export function getCodeActions(
   const actions: CodeAction[] = [];
 
   for (const diag of diagnostics) {
-    if (diag.code === 'undefined-type') {
+    if (diag.code === UNKNOWN_SYMBOL) {
       const typeName = extractTypeName(diag.message);
       if (typeName) {
         const importAction = suggestImport(uri, typeName, index, diag);
@@ -54,12 +55,12 @@ function suggestImport(
   index: WorkspaceIndex,
   diag: Diagnostic,
 ): CodeAction | null {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return null;
+  const root = index.getSymbolRoot();
+  if (!root) return null;
 
   // Search for the type in all packages
-  for (const [pkgName, pkgIdx] of analysis.root.symtab) {
-    const pkg = analysis.root.children[pkgIdx];
+  for (const [pkgName, pkgIdx] of root.symtab) {
+    const pkg = root.children[pkgIdx];
     if (pkg && 'symtab' in pkg) {
       const symtab = (pkg as any).symtab as Map<string, number>;
       if (symtab.has(typeName)) {

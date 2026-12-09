@@ -1,0 +1,76 @@
+{
+  "$comment": [
+    "The PSS keyword list: the one source for the keyword patterns in syntaxes/pss.tmLanguage.json",
+    "and for test/grammar-keywords.test.ts. Edit this file, then run `npm run gen:grammar-keywords`.",
+    "Words: the 107 reserved words of pssparser src/PSSLexer.g4, as classified by pygments-pss",
+    "src/pygments_pss/_keywords.py (reviewed against PSS 3.1 Draft 19), less the non-standard ones.",
+    "Each group fills one entry of the grammar's repository; a repository entry listed here is",
+    "rewritten whole by the generator, so do not hand-edit those entries."
+  ],
+  "excluded": {
+    "init": "pssparser-only; PSS 3.1 has init_up/init_down. An identifier, not a keyword.",
+    "from": "pssparser-only (pyimport).",
+    "option": "pssparser-only.",
+    "pyimport": "pssparser-only.",
+    "pyobj": "pssparser-only.",
+    "implies": "not a reserved word in pssparser 3.7.2; `->` is the implication operator."
+  },
+  "groups": [
+    { "repository": "storage", "scope": "storage.type.data.pss",
+      "words": ["int", "bit", "bool", "string", "chandle", "float32", "float64", "void", "numeric"] },
+    { "repository": "storage", "scope": "storage.modifier.pss",
+      "words": ["input", "output", "inout", "static", "const", "lock", "share", "pool", "abstract",
+                "atomic", "export", "extend", "instance", "mutable", "override", "pure", "ref",
+                "solve", "symbol", "target", "type"] },
+    { "repository": "storage", "scope": "storage.modifier.other.pss",
+      "words": ["rand", "private", "public", "protected"] },
+    { "repository": "storage", "scope": "invalid.deprecated.dynamic.pss",
+      "words": ["dynamic"] },
+    { "repository": "storage", "scope": "storage.type.pss",
+      "words": ["action", "component", "package", "struct", "enum", "resource", "buffer", "stream",
+                "state", "function", "annotation", "class", "monitor"] },
+    { "repository": "storage", "scope": "support.class.collections.pss",
+      "words": ["array", "list", "map", "set"] },
+
+    { "repository": "constants", "scope": "constant.language.pss",
+      "words": ["true", "false", "null"] },
+    { "repository": "constants", "scope": "variable.language.pss",
+      "words": ["this", "super"] },
+
+    { "repository": "constraints", "scope": "keyword.other.constraint.pss",
+      "words": ["constraint", "unique", "forall", "soft", "dist", "iff", "in", "disable"] },
+
+    { "repository": "control", "scope": "keyword.control.pss",
+      "words": ["return", "if", "else", "break", "continue"] },
+    { "repository": "control", "scope": "keyword.control.directive.compile.pss",
+      "words": ["compile"], "followedBy": ["has", "assert"],
+      "$comment": "has/assert are keywords only right after `compile`; bare, they are identifiers." },
+
+    { "repository": "coverage", "scope": "keyword.other.coverage.pss",
+      "words": ["covergroup", "coverpoint", "cross", "cover"] },
+    { "repository": "coverage", "scope": "keyword.control.coverage.pss",
+      "words": ["bins", "ignore_bins", "illegal_bins"] },
+
+    { "repository": "activity", "scope": "keyword.control.activity.pss",
+      "words": ["parallel", "sequence", "match", "default", "while", "repeat", "foreach", "replicate",
+                "with", "do", "select", "schedule", "concat", "eventually", "overlap", "yield"] },
+    { "repository": "activity", "scope": "keyword.other.activity.pss",
+      "words": ["activity"] },
+    { "repository": "activity", "scope": "keyword.other.join.pss",
+      "words": ["join_branch", "join_select", "join_none", "join_first"] },
+
+    { "repository": "import", "scope": "keyword.control.import.pss",
+      "words": ["import", "typedef", "as"] },
+
+    { "repository": "statements", "scope": "keyword.other.bind.pss",
+      "words": ["bind"] },
+    { "repository": "statements", "scope": "keyword.other.randomize.pss",
+      "words": ["randomize"] },
+
+    { "repository": "exec-keywords", "scope": "keyword.other.exec.pss",
+      "words": ["exec"] },
+    { "repository": "exec-keywords", "scope": "support.constant.exec.pss",
+      "words": ["declaration", "file", "header", "run_start", "run_end", "pre_solve", "post_solve",
+                "body", "init_up", "init_down", "pre_body"] }
+  ]
+}

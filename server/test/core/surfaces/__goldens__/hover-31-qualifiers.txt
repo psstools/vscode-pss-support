@@ -1,0 +1,61 @@
+[num] @2:14
+---
+```pss
+numeric
+```
+
+Type category of any numeric type (`int`, `bit`, enums, `float32`, `float64`), for template and generic-constraint parameters.
+
+[tp] @2:22
+---
+```pss
+numeric N
+```
+
+[mut] @6:9
+---
+```pss
+mutable
+```
+
+Component data that is not structure: it may still change after `init_up`, during solve-time execution. (LRM 9.1.6)
+
+[mf] @6:21
+---
+```pss
+mutable int total
+```
+
+**Type:** int
+
+[inst] @7:9
+---
+```pss
+instance
+```
+
+A component reference field that names a component instance; only allowed on a component reference. (LRM 9.1.5.3)
+
+[if] @7:28
+---
+```pss
+instance ref sub_c sub
+```
+
+**Type:** ref sub_c
+
+[soft] @11:28
+---
+```pss
+soft
+```
+
+A soft constraint: the solver drops it if it conflicts with the hard constraints. (LRM 13.1.12)
+
+[ref] @11:37
+---
+```pss
+static const int K
+```
+
+**Type:** int

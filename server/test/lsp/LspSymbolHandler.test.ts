@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { PSSParserFacade } from '../../src/core/parser/PSSParserFacade';
-import { PSSASTBuilder } from '../../src/core/parser/PSSASTBuilder';
-import { handleDocumentSymbol } from '../../src/lsp/LspSymbolHandler';
-import { GlobalScope } from '../../src/core/ast/generated';
+import { parseSource } from '../helpers/ParseHelper.js';
+import { handleDocumentSymbol } from '../../src/lsp/LspSymbolHandler.js';
+import { GlobalScope } from '../../src/core/ast/generated/index.js';
+import { DocumentSymbol, SymbolInformation } from 'vscode-languageserver/node.js';
+import { clientSupport } from '../../src/lsp/ClientSupport.js';
 
 describe('LspSymbolHandler', () => {
   it('returns empty array when no AST cached', () => {
@@ -14,15 +15,12 @@ describe('LspSymbolHandler', () => {
   });
 
   it('returns symbols for cached AST', () => {
-    const facade = new PSSParserFacade();
-    const parseResult = facade.parse('component c { action a { } }');
-    const builder = new PSSASTBuilder(0, parseResult.tokens);
-    const ast = builder.build(parseResult.tree);
+    const ast = parseSource('component c { action a { } }')!;
 
     const result = handleDocumentSymbol(
       { textDocument: { uri: 'file:///test.pss' } },
       (uri) => uri === 'file:///test.pss' ? ast : undefined,
-    );
+    ) as DocumentSymbol[];
     expect(result.length).toBe(1);
     expect(result[0].name).toBe('c');
     expect(result[0].children).toBeDefined();
@@ -30,11 +28,21 @@ describe('LspSymbolHandler', () => {
     expect(result[0].children![0].name).toBe('a');
   });
 
+  it('returns a flat list to a client without hierarchical symbol support', () => {
+    const ast = parseSource('component c { action a { } }')!;
+
+    const result = handleDocumentSymbol(
+      { textDocument: { uri: 'file:///test.pss' } },
+      () => ast,
+      clientSupport({}),
+    ) as SymbolInformation[];
+    expect(result.map(s => [s.name, s.containerName])).toEqual([['c', undefined], ['a', 'c']]);
+    expect(result[0].location.uri).toBe('file:///test.pss');
+    expect('children' in result[0]).toBe(false);
+  });
+
   it('returns correct LSP symbol kinds', () => {
-    const facade = new PSSParserFacade();
-    const parseResult = facade.parse('struct s { }\nenum e { A }');
-    const builder = new PSSASTBuilder(0, parseResult.tokens);
-    const ast = builder.build(parseResult.tree);
+    const ast = parseSource('struct s { }\nenum e { A }')!;
 
     const result = handleDocumentSymbol(
       { textDocument: { uri: 'file:///test.pss' } },

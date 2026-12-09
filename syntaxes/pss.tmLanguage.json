@@ -3,6 +3,9 @@
 	"name": "portable-stimulus",
 	"patterns": [
 		{
+			"include": "#annotations"
+		},
+		{
 			"include": "#keywords"
 		},
 		{
@@ -22,6 +25,22 @@
 		}
 	],
 	"repository": {
+		"annotations": {
+			"patterns": [
+				{
+					"name": "meta.annotation.pss",
+					"match": "(@)\\s*((?:::)?[A-Za-z_]\\w*(?:\\s*::\\s*[A-Za-z_]\\w*)*)",
+					"captures": {
+						"1": {
+							"name": "punctuation.definition.annotation.pss"
+						},
+						"2": {
+							"name": "storage.type.annotation.pss"
+						}
+					}
+				}
+			]
+		},
 		"keywords": {
 			"patterns": [
 				{
@@ -29,6 +48,9 @@
 				},
 				{
 					"include": "#constants"
+				},
+				{
+					"include": "#numbers"
 				},
 				{
 					"include": "#constraints"
@@ -58,6 +80,9 @@
 					"end": "\"\"\"",
 					"patterns": [
 						{
+							"include": "#templates"
+						},
+						{
 							"name": "constant.character.escape.pss",
 							"match": "\\\\."
 						}
@@ -76,11 +101,92 @@
 				}
 			]
 		},
+		"templates": {
+			"patterns": [
+				{
+					"name": "comment.block.template.pss",
+					"begin": "\\{#",
+					"end": "#\\}",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.begin.template.pss"
+						}
+					},
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.definition.comment.end.template.pss"
+						}
+					}
+				},
+				{
+					"name": "meta.template.expression.pss",
+					"begin": "\\{\\{",
+					"end": "\\}\\}",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.begin.template.pss"
+						}
+					},
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.end.template.pss"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#keywords"
+						},
+						{
+							"include": "#strings"
+						},
+						{
+							"include": "#operators"
+						},
+						{
+							"include": "#paths"
+						}
+					]
+				},
+				{
+					"name": "punctuation.section.embedded.template.pss",
+					"match": "\\{%%\\}"
+				},
+				{
+					"name": "meta.template.statement.pss",
+					"begin": "\\{%",
+					"end": "%\\}",
+					"beginCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.begin.template.pss"
+						}
+					},
+					"endCaptures": {
+						"0": {
+							"name": "punctuation.section.embedded.end.template.pss"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#keywords"
+						},
+						{
+							"include": "#strings"
+						},
+						{
+							"include": "#operators"
+						},
+						{
+							"include": "#paths"
+						}
+					]
+				}
+			]
+		},
 		"activity": {
 			"patterns": [
 				{
 					"name": "keyword.control.activity.pss",
-					"match": "\\b(parallel|sequence|match|default|while|repeat|foreach|replicate|with|do|select|schedule)\\b"
+					"match": "\\b(parallel|sequence|match|default|while|repeat|foreach|replicate|with|do|select|schedule|concat|eventually|overlap|yield)\\b"
 				},
 				{
 					"name": "keyword.other.activity.pss",
@@ -98,13 +204,21 @@
 					"name": "comment.line.double-slash.pss",
 					"begin": "\\/\\/",
 					"end": "$",
-					"patterns": [{ "include": "#FIXME-TODO-XXX"}]
+					"patterns": [
+						{
+							"include": "#FIXME-TODO-XXX"
+						}
+					]
 				},
 				{
 					"name": "comment.block.pss",
 					"begin": "\\/\\*",
 					"end": "\\*\\/",
-					"patterns": [{ "include": "#FIXME-TODO-XXX"}]
+					"patterns": [
+						{
+							"include": "#FIXME-TODO-XXX"
+						}
+					]
 				}
 			]
 		},
@@ -112,11 +226,39 @@
 			"patterns": [
 				{
 					"name": "constant.language.pss",
-					"match": "\\b(true|false)\\b"
+					"match": "\\b(true|false|null)\\b"
+				},
+				{
+					"name": "variable.language.pss",
+					"match": "\\b(this|super)\\b"
+				}
+			]
+		},
+		"numbers": {
+			"patterns": [
+				{
+					"name": "constant.numeric.float.pss",
+					"match": "\\b\\d[\\d_]*(?:\\.\\d[\\d_]*)?[eE][+-]?\\d[\\d_]*\\b"
+				},
+				{
+					"name": "constant.numeric.float.pss",
+					"match": "\\b\\d[\\d_]*\\.\\d[\\d_]*\\b"
+				},
+				{
+					"name": "constant.numeric.based.pss",
+					"match": "(?:\\b\\d[\\d_]*\\s*)?'[sS]?[hHdDbBoO][0-9a-zA-Z_]+\\b"
+				},
+				{
+					"name": "constant.numeric.hex.pss",
+					"match": "\\b0[xX][0-9a-fA-F][0-9a-fA-F_]*\\b"
+				},
+				{
+					"name": "constant.numeric.binary.pss",
+					"match": "\\b0[bB][01][01_]*\\b"
 				},
 				{
 					"name": "constant.numeric.decimal",
-					"match": "\\b(\\d[\\d.]*)\\b"
+					"match": "\\b\\d[\\d_]*\\b"
 				}
 			]
 		},
@@ -124,7 +266,7 @@
 			"patterns": [
 				{
 					"name": "keyword.other.constraint.pss",
-					"match": "\\b(constraint|dynamic|unique|forall)\\b"
+					"match": "\\b(constraint|unique|forall|soft|dist|iff|in|disable)\\b"
 				}
 			]
 		},
@@ -132,19 +274,22 @@
 			"patterns": [
 				{
 					"name": "keyword.control.pss",
-					"match": "\\b(return|if|else|break|continue|super)\\b"
+					"match": "\\b(return|if|else|break|continue)\\b"
+				},
+				{
+					"name": "keyword.control.directive.compile.pss",
+					"match": "\\b(compile)\\b(?:\\s+(has|assert)\\b)?"
 				}
-
 			]
 		},
 		"coverage": {
 			"patterns": [
 				{
 					"name": "keyword.other.coverage.pss",
-					"match": "\\b(covergroup|coverpoint|cross)\\b"
+					"match": "\\b(covergroup|coverpoint|cross|cover)\\b"
 				},
 				{
-					"name":  "keyword.control.coverage.pss",
+					"name": "keyword.control.coverage.pss",
 					"match": "\\b(bins|ignore_bins|illegal_bins)\\b"
 				}
 			]
@@ -158,7 +303,6 @@
 				{
 					"name": "keyword.other.fixmes.pss",
 					"match": "(?i:todo|xxx)"
-
 				}
 			]
 		},
@@ -169,10 +313,17 @@
 					"contentName": "meta.other.exec.block.sv.pss",
 					"end": "\\s*;",
 					"beginCaptures": {
-						"1": { "name": "keyword.other.exec.pss"},
-						"2": { "name": "support.constant.exec.pss"}
+						"1": {
+							"name": "keyword.other.exec.pss"
+						},
+						"2": {
+							"name": "support.constant.exec.pss"
+						}
 					},
 					"patterns": [
+						{
+							"include": "#exec-tag"
+						},
 						{
 							"include": "#exec-strings-sv"
 						}
@@ -183,22 +334,69 @@
 					"contentName": "meta.other.exec.block.c.pss",
 					"end": "\\s*;",
 					"beginCaptures": {
-						"1": { "name": "keyword.other.exec.pss"},
-						"2": { "name": "support.constant.exec.pss"}
+						"1": {
+							"name": "keyword.other.exec.pss"
+						},
+						"2": {
+							"name": "support.constant.exec.pss"
+						}
 					},
 					"patterns": [
+						{
+							"include": "#exec-tag"
+						},
 						{
 							"include": "#exec-strings-c"
 						}
 					]
 				},
 				{
+					"begin": "\\b(exec)\\s+(file)\\b",
+					"contentName": "meta.other.exec.file.pss",
+					"end": "\\s*;",
+					"beginCaptures": {
+						"1": {
+							"name": "keyword.other.exec.pss"
+						},
+						"2": {
+							"name": "support.constant.exec.pss"
+						}
+					},
+					"patterns": [
+						{
+							"include": "#exec-tag"
+						},
+						{
+							"include": "#strings"
+						}
+					]
+				},
+				{
+					"include": "#exec-keywords"
+				}
+			]
+		},
+		"exec-tag": {
+			"patterns": [
+				{
+					"match": "\\s*((?:::)?[A-Za-z_]\\w*(?:\\s*::\\s*[A-Za-z_]\\w*)*)(?=\\s*(?:\\{[^}]*\\}\\s*)?:(?!:))",
+					"captures": {
+						"1": {
+							"name": "entity.name.tag.exec.pss"
+						}
+					}
+				}
+			]
+		},
+		"exec-keywords": {
+			"patterns": [
+				{
 					"name": "keyword.other.exec.pss",
 					"match": "\\b(exec)\\b"
 				},
 				{
 					"name": "support.constant.exec.pss",
-					"match": "\\b(declaration|file|header|run_start|run_end|pre_solve|post_solve|body)\\b"
+					"match": "\\b(declaration|file|header|run_start|run_end|pre_solve|post_solve|body|init_up|init_down|pre_body)\\b"
 				}
 			]
 		},
@@ -211,6 +409,9 @@
 					"end": "\"\"\"",
 					"patterns": [
 						{
+							"include": "#templates"
+						},
+						{
 							"include": "source.c"
 						}
 					]
@@ -221,6 +422,9 @@
 					"contentName": "meta.embedded.block.c",
 					"end": "\"",
 					"patterns": [
+						{
+							"include": "#templates"
+						},
 						{
 							"include": "source.c"
 						}
@@ -237,6 +441,9 @@
 					"end": "\"\"\"",
 					"patterns": [
 						{
+							"include": "#templates"
+						},
+						{
 							"include": "text.systemverilog"
 						}
 					]
@@ -248,6 +455,9 @@
 					"end": "\"",
 					"patterns": [
 						{
+							"include": "#templates"
+						},
+						{
 							"include": "text.systemverilog"
 						}
 					]
@@ -257,11 +467,10 @@
 		"import": {
 			"patterns": [
 				{
-					"match": "\\b(import|typedef)\\b",
-					"name": "keyword.control.import.pss"
+					"name": "keyword.control.import.pss",
+					"match": "\\b(import|typedef|as)\\b"
 				}
 			]
-
 		},
 		"operators": {
 			"patterns": [
@@ -289,7 +498,6 @@
 					"name": "keyword.operator.logical.pss",
 					"match": "!|&&|\\|\\|"
 				}
-				
 			]
 		},
 		"paths": {
@@ -298,8 +506,12 @@
 					"name": "meta.inst.package.pss",
 					"match": "(\\w+)(::)",
 					"captures": {
-						"1": { "name": "entity.name.type.pss" },
-						"2": { "name": "keyword.operator.pss" }
+						"1": {
+							"name": "entity.name.type.pss"
+						},
+						"2": {
+							"name": "keyword.operator.pss"
+						}
 					}
 				}
 			]
@@ -309,35 +521,50 @@
 				{
 					"name": "keyword.other.bind.pss",
 					"match": "\\b(bind)\\b"
+				},
+				{
+					"name": "keyword.other.randomize.pss",
+					"match": "\\b(randomize)\\b"
 				}
-
 			]
 		},
 		"storage": {
 			"patterns": [
 				{
 					"name": "storage.type.data.pss",
-					"match": "\\b(int|bit|bool|string|chandle)\\b"
+					"match": "\\b(int|bit|bool|string|chandle|float32|float64|void|numeric)\\b"
 				},
 				{
 					"name": "storage.modifier.pss",
-					"match": "\\b(input|output|inout|static|const|(in|out)put|inout|lock|share|pool|abstract)\\b"
+					"match": "\\b(input|output|inout|static|const|lock|share|pool|abstract|atomic|export|extend|instance|mutable|override|pure|ref|solve|symbol|target|type)\\b"
 				},
 				{
 					"name": "storage.modifier.other.pss",
 					"match": "\\b(rand|private|public|protected)\\b"
 				},
 				{
+					"name": "invalid.deprecated.dynamic.pss",
+					"match": "\\b(dynamic)\\b"
+				},
+				{
 					"name": "storage.type.pss",
-					"match": "\\b(action|component|package|struct|enum|resource|buffer|stream|state|function)\\b"
+					"match": "\\b(action|component|package|struct|enum|resource|buffer|stream|state|function|annotation|class|monitor)\\b"
 				},
 				{
 					"name": "support.class.collections.pss",
 					"match": "\\b(array|list|map|set)\\b"
-
 				}
 			]
 		}
 	},
-	"scopeName": "source.pss"
+	"scopeName": "source.pss",
+	"injections": {
+		"L:meta.embedded.block.c - meta.template - comment.block.template.pss, L:meta.embedded.block.sv - meta.template - comment.block.template.pss": {
+			"patterns": [
+				{
+					"include": "#templates"
+				}
+			]
+		}
+	}
 }

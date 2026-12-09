@@ -1,0 +1,53 @@
+package p {
+        ~
+  ^ 9+1 namespace.declaration 'p'
+    struct tag_base { int core; }
+           ~~~~~~~~       ~~~~
+  ^ 12+8 class.declaration 'tag_base'
+  ^ 27+4 variable.declaration 'core'
+    struct boot_tag : tag_base { int target_id; }
+           ~~~~~~~~                  ~~~~~~~~~
+  ^ 12+8 class.declaration 'boot_tag'
+  ^ 38+9 variable.declaration 'target_id'
+    enum mode_e { FAST, SLOW }
+         ~~~~~~   ~~~~  ~~~~
+  ^ 10+6 enum.declaration 'mode_e'
+  ^ 19+4 enumMember.declaration 'FAST'
+  ^ 25+4 enumMember.declaration 'SLOW'
+    component pss_top {
+              ~~~~~~~
+  ^ 15+7 class.declaration 'pss_top'
+        int target_id;
+            ~~~~~~~~~
+  ^ 13+9 variable.declaration 'target_id'
+        int base;
+            ~~~~
+  ^ 13+4 variable.declaration 'base'
+        mode_e mode;
+        ~~~~~~ ~~~~
+  ^ 9+6 type 'mode_e'
+  ^ 16+4 variable.declaration 'mode'
+        exec file """boot_{{target_id}}.S""" = boot_tag{.target_id = target_id, .core = 0} : """
+                            ~~~~~~~~~          ~~~~~~~~  ~~~~~~~~~               ~~~~
+  ^ 29+9 variable 'target_id'
+  ^ 48+8 type 'boot_tag'
+  ^ 58+9 property 'target_id'
+  ^ 82+4 property 'core'
+    li a0, {{base + target_id}}
+             ~~~~   ~~~~~~~~~
+  ^ 14+4 variable 'base'
+  ^ 21+9 variable 'target_id'
+    {% if (mode == FAST) %}fast{%%}
+           ~~~~    ~~~~
+  ^ 12+4 variable 'mode'
+  ^ 20+4 enumMember 'FAST'
+    {% repeat (i : 4) %}.word {{i}}{%%}
+               ~                ~
+  ^ 16+1 variable.declaration 'i'
+  ^ 33+1 variable 'i'
+""";
+        exec header C = """int v = {{base}};""";
+                                     ~~~~
+  ^ 38+4 variable 'base'
+    }
+}

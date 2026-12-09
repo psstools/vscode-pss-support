@@ -1,0 +1,12 @@
+constraint bool lim_lt(int lim, const int hi)
+  int lim
+> const int hi
+
+constraint bool lim_lt(int lim, const int hi)
+> int lim
+  const int hi
+
+static constraint bool gt_zero(int v)
+> int v
+---
+v is positive

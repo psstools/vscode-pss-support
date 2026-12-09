@@ -1,14 +1,15 @@
-import { Diagnostic, DiagnosticSeverity } from '../../src/core/types/Diagnostic';
-import { DocumentSymbol, SymbolKind } from '../../src/core/types/DocumentSymbol';
-import { WorkspaceSymbol } from '../../src/core/types/WorkspaceSymbol';
-import { CompletionResult, CompletionKind } from '../../src/core/types/CompletionResult';
-import { SemanticToken } from '../../src/core/types/SemanticToken';
-import { TOKEN_TYPES, TOKEN_MODIFIERS } from '../../src/core/services/SemanticTokenService';
-import { FoldingRange } from '../../src/core/services/FoldingService';
-import { InlayHint } from '../../src/core/services/InlayHintService';
-import { CodeLensItem } from '../../src/core/services/CodeLensService';
-import { CodeAction } from '../../src/core/services/CodeActionService';
-import { DefinitionResult } from '../../src/core/types/DefinitionResult';
+import { Diagnostic, DiagnosticSeverity, DiagnosticTag } from '../../src/core/types/Diagnostic.js';
+import { DocumentSymbol, SymbolKind } from '../../src/core/types/DocumentSymbol.js';
+import { WorkspaceSymbol } from '../../src/core/types/WorkspaceSymbol.js';
+import { CompletionResult, CompletionKind } from '../../src/core/types/CompletionResult.js';
+import { SemanticToken } from '../../src/core/types/SemanticToken.js';
+import { TOKEN_TYPES, TOKEN_MODIFIERS } from '../../src/core/services/SemanticTokenService.js';
+import { FoldingRange } from '../../src/core/services/FoldingService.js';
+import { InlayHint } from '../../src/core/services/InlayHintService.js';
+import { CodeLensItem } from '../../src/core/services/CodeLensService.js';
+import { CodeAction } from '../../src/core/services/CodeActionService.js';
+import { DefinitionResult } from '../../src/core/types/DefinitionResult.js';
+import { SignatureResult } from '../../src/core/services/SignatureService.js';
 
 /**
  * Probes: render each user-facing surface as reviewable text.
@@ -43,7 +44,8 @@ export function renderDiagnostics(diagnostics: Diagnostic[]): string {
       const col = d.range.start.character + 1;
       const severity = SEVERITY_NAMES[d.severity] ?? `severity${d.severity}`;
       const code = d.code ? `[${d.code}]` : '';
-      return `${line}:${col}: ${severity}${code}: ${d.message}`;
+      const tags = d.tags?.includes(DiagnosticTag.Deprecated) ? ' (deprecated)' : '';
+      return `${line}:${col}: ${severity}${code}: ${d.message}${tags}`;
     })
     .join('\n');
 }
@@ -215,4 +217,13 @@ export function renderHover(hover: { contents: string; range?: { start: { line: 
     ? `@${hover.range.start.line + 1}:${hover.range.start.character + 1}`
     : '@(no range)';
   return `${at}\n---\n${hover.contents}`;
+}
+
+/** Signature help: the label, then each parameter, the active one marked `>`. */
+export function renderSignature(sig: SignatureResult | undefined | null): string {
+  if (!sig) return '(no signature help)';
+  const lines = [sig.label];
+  sig.parameters.forEach((p, i) => lines.push(`${i === sig.activeParameter ? '>' : ' '} ${p.label}`));
+  if (sig.documentation) lines.push('---', sig.documentation);
+  return lines.join('\n');
 }

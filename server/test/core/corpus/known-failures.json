@@ -1,0 +1,751 @@
+[
+  {
+    "scope": "bucket",
+    "file": "example2/check_a.pss",
+    "line": 22,
+    "message": "enum item 'MEM_PATTERN_UNKNOWN' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'mem_pattern_e::MEM_PATTERN_UNKNOWN'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 42,
+    "message": "enum item 'DMA_MEM_TO_MEM' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_dir_e::DMA_MEM_TO_MEM'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 43,
+    "message": "enum item 'DMA_ADDR_INCR' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_INCR'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 44,
+    "message": "enum item 'DMA_ADDR_INCR' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_INCR'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 47,
+    "message": "enum item 'DMA_MEM_TO_PERI' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_dir_e::DMA_MEM_TO_PERI'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 48,
+    "message": "enum item 'DMA_ADDR_INCR' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_INCR'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 49,
+    "message": "enum item 'DMA_ADDR_FIXED' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_FIXED'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 52,
+    "message": "enum item 'DMA_PERI_TO_MEM' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_dir_e::DMA_PERI_TO_MEM'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 53,
+    "message": "enum item 'DMA_ADDR_FIXED' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_FIXED'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 54,
+    "message": "enum item 'DMA_ADDR_INCR' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_INCR'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 64,
+    "message": "enum item 'DMA_ADDR_FIXED' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_FIXED'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure_channel.pss",
+    "line": 65,
+    "message": "enum item 'DMA_ADDR_FIXED' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_addr_mode_e::DMA_ADDR_FIXED'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/configure.pss",
+    "line": 32,
+    "message": "enum item 'SPI_XFER_WRITE' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'spi_dir_e::SPI_XFER_WRITE'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/dma_regs_pkg.pss",
+    "line": 25,
+    "message": "constant 'DMA_NUM_CH' is used in the initializer of 'DMA_REG_SPAN' before its declaration in a file given later; declare it first (18.2)",
+    "reason": "link order: the server links files in URI order (Step 3 item 6), so dma_regs_pkg.pss comes before the file declaring DMA_NUM_CH; the CLI with the same order agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/fill_a.pss",
+    "line": 17,
+    "message": "enum item 'MEM_PATTERN_UNKNOWN' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'mem_pattern_e::MEM_PATTERN_UNKNOWN'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/mem2mem_a.pss",
+    "line": 42,
+    "message": "enum item 'DMA_MEM_TO_MEM' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_dir_e::DMA_MEM_TO_MEM'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/mem2spi_a.pss",
+    "line": 47,
+    "message": "enum item 'DMA_MEM_TO_PERI' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_dir_e::DMA_MEM_TO_PERI'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/spi2mem_a.pss",
+    "line": 35,
+    "message": "enum item 'MEM_PATTERN_UNKNOWN' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'mem_pattern_e::MEM_PATTERN_UNKNOWN'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/spi2mem_a.pss",
+    "line": 44,
+    "message": "enum item 'DMA_PERI_TO_MEM' is used where no enumeration type is expected (7.5.1 i, 8.4.3; ruling R22); qualify it as 'dma_dir_e::DMA_PERI_TO_MEM'",
+    "reason": "upstream: pssparser 3.7.2 ruling R22 rejects unqualified enum items here; the CLI agrees; corpus or pssparser to settle"
+  },
+  {
+    "scope": "bucket",
+    "file": "example2/transfer.pss",
+    "line": 26,
+    "message": "unknown identifier 'wait_done'",
+    "reason": "triage in Step 3: the pssparser CLI reports the same"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/behavioral_coverage.pss",
+    "line": 125,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/constraints.pss",
+    "line": 131,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/coverage.pss",
+    "line": 44,
+    "message": "duplicate declaration of 'dma_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/coverage.pss",
+    "line": 78,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/extension_variants.pss",
+    "line": 39,
+    "message": "duplicate declaration of 'dma_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/extension_variants.pss",
+    "line": 93,
+    "message": "unknown identifier 'len'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/extension_variants.pss",
+    "line": 101,
+    "message": "unknown identifier 'len'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/extension_variants.pss",
+    "line": 122,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/flow_basic.pss",
+    "line": 75,
+    "message": "duplicate declaration of 'dma_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/flow_basic.pss",
+    "line": 135,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/procedural_realization.pss",
+    "line": 108,
+    "message": "duplicate declaration of 'dma_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/procedural_realization.pss",
+    "line": 192,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/regs_and_mem.pss",
+    "line": 63,
+    "message": "duplicate declaration of 'dma_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/regs_and_mem.pss",
+    "line": 147,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/resource_arbitration.pss",
+    "line": 32,
+    "message": "duplicate declaration of 'dma_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "language-ref/resource_arbitration.pss",
+    "line": 79,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/escaped_identifiers.pss",
+    "line": 20,
+    "message": "unknown identifier 'busa+index'",
+    "reason": "upstream U10: escaped identifier containing '+' does not resolve"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 9,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 10,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 11,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 12,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 33,
+    "message": "syntax error at 'iff' in constraint 'implication'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 37,
+    "message": "syntax error at 'dist' in constraint 'distribution'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 37,
+    "message": "syntax error at ':=' in constraint 'distribution'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lexical/operators.pss",
+    "line": 40,
+    "message": "syntax error at '{' in package 'operators_pkg'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex143_with_name_resolution.pss",
+    "line": 20,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex170_prev_sequencing.pss",
+    "line": 42,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex243_this_comp_inheritance.pss",
+    "line": 31,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex247_248_extensions_in_packages.pss",
+    "line": 109,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex254_type_and_instance_overrides.pss",
+    "line": 15,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex259_273_package_aliases.pss",
+    "line": 46,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex262_263_declaration_order.pss",
+    "line": 18,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex272_enum_item_references.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'my_ip_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex272_enum_item_references.pss",
+    "line": 21,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex284_super.pss",
+    "line": 53,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex289_reactive_control_flow_component_static.pss",
+    "line": 25,
+    "message": "duplicate declaration of 'my_ip_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex289_reactive_control_flow_component_static.pss",
+    "line": 64,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex289_reactive_control_flow.pss",
+    "line": 22,
+    "message": "duplicate declaration of 'my_ip_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "lrm31/ex289_reactive_control_flow.pss",
+    "line": 49,
+    "message": "duplicate declaration of 'pss_top'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/arrays_nd__index_helpers.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'arrays_nd__rf_t__reg0_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/arrays_nd__index_helpers.pss",
+    "line": 17,
+    "message": "duplicate declaration of 'arrays_nd__rf_t__reg0_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/arrays_nd__index_helpers.pss",
+    "line": 22,
+    "message": "duplicate declaration of 'arrays_nd__rf_t_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/arrays_nd__index_helpers.pss",
+    "line": 40,
+    "message": "duplicate declaration of 'arrays_nd_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__hier.pss",
+    "line": 47,
+    "message": "duplicate declaration of 'basic__foo__r4_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__hier.pss",
+    "line": 50,
+    "message": "duplicate declaration of 'basic__foo__r4_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__hier.pss",
+    "line": 67,
+    "message": "duplicate declaration of 'basic__foo_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__hier.pss",
+    "line": 127,
+    "message": "duplicate declaration of 'basic_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'basic__foo__reg_t_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 22,
+    "message": "duplicate declaration of 'basic__foo__reg_t_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 25,
+    "message": "duplicate declaration of 'basic__foo__reg_t_f1_10de76a8_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 33,
+    "message": "duplicate declaration of 'basic__foo__reg_t_f1_10de76a8_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 36,
+    "message": "duplicate declaration of 'basic__foo__r4_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 39,
+    "message": "duplicate declaration of 'basic__foo__r4_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 42,
+    "message": "duplicate declaration of 'basic__bar_t__r1_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 45,
+    "message": "duplicate declaration of 'basic__bar_t__r1_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 48,
+    "message": "duplicate declaration of 'basic__bar_t_r1_27b54106__r1_f_955b7f88_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 51,
+    "message": "duplicate declaration of 'basic__bar_t_r1_27b54106__r1_f_955b7f88_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 56,
+    "message": "duplicate declaration of 'basic__foo_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 80,
+    "message": "duplicate declaration of 'basic__bar_t_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 98,
+    "message": "duplicate declaration of 'basic__bar_t_r1_27b54106_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/basic__no_pure.pss",
+    "line": 116,
+    "message": "duplicate declaration of 'basic_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/encode__enums_off.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'encode_regs__cfg_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/encode__enums_off.pss",
+    "line": 19,
+    "message": "duplicate declaration of 'encode_regs__cfg_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/encode__enums_off.pss",
+    "line": 24,
+    "message": "duplicate declaration of 'encode_regs_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/gaps__pad_tail.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'gaps__r_gaps_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/gaps__pad_tail.pss",
+    "line": 23,
+    "message": "duplicate declaration of 'gaps__r_gaps_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/gaps__pad_tail.pss",
+    "line": 28,
+    "message": "duplicate declaration of 'gaps_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/gaps__rsvd_prefix.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'gaps__r_gaps_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/gaps__rsvd_prefix.pss",
+    "line": 22,
+    "message": "duplicate declaration of 'gaps__r_gaps_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/gaps__rsvd_prefix.pss",
+    "line": 27,
+    "message": "duplicate declaration of 'gaps_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/reset__reset_consts.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'reset__r_t_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/reset__reset_consts.pss",
+    "line": 18,
+    "message": "duplicate declaration of 'reset__r_t_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/reset__reset_consts.pss",
+    "line": 21,
+    "message": "duplicate declaration of 'reset__no_reset_t_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/reset__reset_consts.pss",
+    "line": 24,
+    "message": "duplicate declaration of 'reset__no_reset_t_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/reset__reset_consts.pss",
+    "line": 29,
+    "message": "duplicate declaration of 'reset_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/scalar_regs__base_address.pss",
+    "line": 14,
+    "message": "duplicate declaration of 'scalar_regs__ctrl_s'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/scalar_regs__base_address.pss",
+    "line": 17,
+    "message": "duplicate declaration of 'scalar_regs__ctrl_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "bucket",
+    "file": "peakrdl/scalar_regs__base_address.pss",
+    "line": 22,
+    "message": "duplicate declaration of 'scalar_regs_c'",
+    "reason": "policy (Step 3): independent models in one workspace share the global namespace (many pss_top); the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/escaped_identifiers.pss",
+    "line": 20,
+    "message": "unknown identifier 'busa+index'",
+    "reason": "upstream U10: escaped identifier containing '+' does not resolve"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 9,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 10,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 11,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 12,
+    "message": "syntax error at '=' in constraint 'arithmetic'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 33,
+    "message": "syntax error at 'iff' in constraint 'implication'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 37,
+    "message": "syntax error at 'dist' in constraint 'distribution'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 37,
+    "message": "syntax error at ':=' in constraint 'distribution'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  },
+  {
+    "scope": "file",
+    "file": "lexical/operators.pss",
+    "line": 40,
+    "message": "syntax error at '{' in package 'operators_pkg'",
+    "reason": "upstream: pssparser rejects this lexical-torture construct; the pssparser CLI agrees"
+  }
+]

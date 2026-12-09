@@ -1,0 +1,36 @@
+package p {
+        ~
+  ^ 9+1 namespace.declaration 'p'
+    struct S<numeric N> { }
+           ~         ~
+  ^ 12+1 class.declaration 'S'
+  ^ 22+1 typeParameter.declaration 'N'
+    static constraint numeric plus1(numeric x) x + 1;
+                              ~~~~~         ~
+  ^ 31+5 function.declaration.definition.static 'plus1'
+  ^ 45+1 parameter.declaration 'x'
+    component sub_c { }
+              ~~~~~
+  ^ 15+5 class.declaration 'sub_c'
+    component C {
+              ~
+  ^ 15+1 class.declaration 'C'
+        mutable int total;
+                    ~~~~~
+  ^ 21+5 variable.declaration.mutable 'total'
+        instance ref sub_c sub;
+                           ~~~
+  ^ 28+3 variable.declaration 'sub'
+        static const int K = 3;
+                         ~
+  ^ 26+1 variable.declaration.readonly.static 'K'
+        action A {
+               ~
+  ^ 16+1 class.declaration 'A'
+            rand int x;
+                     ~
+  ^ 22+1 variable.declaration.modification 'x'
+            constraint c { soft x < K; }
+        }
+    }
+}

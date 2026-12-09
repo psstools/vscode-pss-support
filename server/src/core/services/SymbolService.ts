@@ -18,21 +18,22 @@ import {
   ExecBlock,
   enums,
   flags,
-} from '../ast/generated';
+} from '../ast/generated/index.js';
 import {
   DocumentSymbol,
   SymbolKind,
-} from '../types/DocumentSymbol';
-import { SourceRange } from '../types/SourceRange';
-import { WorkspaceSymbol } from '../types/WorkspaceSymbol';
-import { getNodeName } from '../ast/ASTUtils';
-import { Location } from '../ast/generated/structs';
+} from '../types/DocumentSymbol.js';
+import { SourceRange } from '../types/SourceRange.js';
+import { WorkspaceSymbol } from '../types/WorkspaceSymbol.js';
+import { genericConstraintParamLabel, getNodeName, isGenericConstraint } from '../ast/ASTUtils.js';
+import { Location } from '../ast/generated/index.js';
+import { lspChar } from '../ast/SourceLoc.js';
 
 function locationToRange(loc: Location, endLoc?: Location): SourceRange {
   const startLine = Math.max(0, loc.lineno - 1);
-  const startChar = Math.max(0, loc.linepos);
+  const startChar = Math.max(0, lspChar(loc));
   const endLine = endLoc ? Math.max(0, endLoc.lineno - 1) : startLine;
-  const endChar = endLoc ? Math.max(0, endLoc.linepos) : startChar + Math.max(1, loc.extent);
+  const endChar = endLoc ? Math.max(0, lspChar(endLoc)) : startChar + Math.max(1, loc.extent);
   return {
     start: { line: startLine, character: startChar },
     end: { line: endLine, character: endChar },
@@ -54,11 +55,13 @@ function getSymbolKind(node: ScopeChild): SymbolKind | null {
   if (node instanceof EnumDecl) return SymbolKind.Enum;
   if (node instanceof PackageScope) return SymbolKind.Package;
   if (node instanceof Field) return SymbolKind.Field;
-  if (node instanceof AnnotationDecl) return SymbolKind.Struct; // No specific kind
+  if (node instanceof AnnotationDecl) return SymbolKind.Annotation;
   if (node instanceof TypedefDeclaration) return SymbolKind.TypeDef;
   if (node instanceof FunctionDefinition) return SymbolKind.Function;
   if (node instanceof ActivityDecl) return SymbolKind.Activity;
   if (node instanceof ExecBlock) return SymbolKind.ExecBlock;
+  // A generic constraint is called like a function, so it is shown as one.
+  if (isGenericConstraint(node)) return SymbolKind.Function;
   return null;
 }
 
@@ -88,6 +91,12 @@ function nodeToSymbol(node: ScopeChild): DocumentSymbol | null {
   // Add detail
   if (node instanceof Action && node.is_abstract) {
     sym.detail = 'abstract';
+  }
+  if (node instanceof AnnotationDecl) {
+    sym.detail = 'annotation';
+  }
+  if (isGenericConstraint(node)) {
+    sym.detail = `constraint(${node.parameters.map(genericConstraintParamLabel).join(', ')})`;
   }
   if (node instanceof Field) {
     const rand = (node.attr & flags.FieldAttr.Rand) ? 'rand ' : '';

@@ -1,4 +1,4 @@
-import { IFileSystem } from './IFileSystem';
+import { IFileSystem } from './IFileSystem.js';
 
 /**
  * In-memory IFileSystem. Ships in `src/` rather than `test/` because the test
@@ -62,6 +62,11 @@ export class MemFileSystem implements IFileSystem {
       if (filePath.startsWith(prefix) && filePath.length > prefix.length) return true;
     }
     return false;
+  }
+
+  /** No links in memory: every path is already real. */
+  realPath(path: string): string {
+    return normalize(path);
   }
 }
 

@@ -39,47 +39,67 @@ import {
   TemplateValueParamDecl,
   enums,
   flags,
-} from '../ast/generated';
-import { CompletionResult, CompletionKind } from '../types/CompletionResult';
-import { SourcePosition } from '../types/SourcePosition';
-import { WorkspaceIndex } from '../index/WorkspaceIndex';
-import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils';
-import { findSymbolScope } from '../analysis/SymbolLookup';
-import { IConfiguration } from '../io/IConfiguration';
+} from '../ast/generated/index.js';
+import { CompletionResult, CompletionKind } from '../types/CompletionResult.js';
+import { SourcePosition } from '../types/SourcePosition.js';
+import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
+import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
+import { findSymbolScope } from '../ast/SymbolLookup.js';
+import { IConfiguration } from '../io/IConfiguration.js';
+import { PSS_DEPRECATED_KEYWORDS, PSS_KEYWORDS } from './PssKeywords.generated.js';
 
 // ── Keyword lists ───────────────────────────────────────────────
 
-const TOP_LEVEL_KEYWORDS = [
+/**
+ * A context's keyword list, checked against the shared keyword list
+ * (scripts/pss-keywords.json, via PssKeywords.generated.ts) when the module
+ * loads: a word the grammar does not know, or one the LRM deprecates, is a
+ * mistake here, and fails every completion test rather than going unnoticed.
+ * Which keywords fit which context is still chosen here; the JSON file does
+ * not say.
+ */
+export function keywords(...words: string[]): readonly string[] {
+  for (const w of words) {
+    if (!PSS_KEYWORDS.has(w)) throw new Error(`completion keyword '${w}' is not in scripts/pss-keywords.json`);
+    if (PSS_DEPRECATED_KEYWORDS.has(w)) throw new Error(`completion keyword '${w}' is deprecated`);
+  }
+  return words;
+}
+
+const TOP_LEVEL_KEYWORDS = keywords(
   'action', 'abstract', 'component', 'struct', 'buffer', 'resource',
   'stream', 'state', 'enum', 'package', 'import', 'extend', 'function',
   'typedef', 'annotation', 'monitor', 'covergroup', 'pure', 'const',
-];
+  'compile',
+);
 
-const ACTION_BODY_KEYWORDS = [
+const ACTION_BODY_KEYWORDS = keywords(
   'rand', 'constraint', 'activity', 'exec', 'input', 'output',
   'lock', 'share', 'action', 'override', 'static', 'const',
-];
+  'mutable', 'instance', 'ref', 'pool', 'bind', 'covergroup', 'compile',
+);
 
-const CONSTRAINT_KEYWORDS = [
+const CONSTRAINT_KEYWORDS = keywords(
   'foreach', 'forall', 'if', 'else', 'unique', 'default', 'dist',
-  'soft', 'implies', 'in',
-];
+  'soft', 'in', 'disable',
+);
 
-const ACTIVITY_KEYWORDS = [
+const ACTIVITY_KEYWORDS = keywords(
   'do', 'parallel', 'schedule', 'sequence', 'select', 'replicate',
   'repeat', 'foreach', 'if', 'else', 'match', 'bind', 'constraint',
-  'atomic', 'symbol', 'super',
-];
+  'atomic', 'symbol', 'super', 'join_branch', 'join_select',
+  'join_none', 'join_first',
+);
 
-const EXEC_KEYWORDS = [
+const EXEC_KEYWORDS = keywords(
   'if', 'else', 'while', 'repeat', 'foreach', 'forall', 'match',
-  'return', 'break', 'continue', 'yield',
-];
+  'return', 'break', 'continue', 'yield', 'randomize',
+);
 
-const BUILTIN_TYPES: readonly string[] = [
+const BUILTIN_TYPES: readonly string[] = keywords(
   'bit', 'int', 'bool', 'string', 'chandle', 'void',
   'float32', 'float64',
-];
+);
 
 // ── Main entry point ────────────────────────────────────────────
 
@@ -96,15 +116,25 @@ export function getCompletions(
   text?: string,
   config?: IConfiguration,
 ): CompletionResult[] {
+  // No AST is the normal case here, not an edge case: completion is requested
+  // mid-token, and the parser has no error recovery, so the file the user is
+  // typing in frequently has no tree at all. Losing the tree costs the node
+  // context -- which construct the cursor sits in -- but not the line prefix
+  // and not the workspace symbol table, and the sub-contexts below are driven
+  // by exactly those. Bailing to bare keywords here would mean `do foo::`
+  // offering `component` and `struct` at the moment it can most usefully
+  // offer foo's actions.
   const ast = index.getAST(uri);
-  if (!ast) return getTopLevelCompletions(index);
-
-  const node = findNodeAtPosition(ast, position);
-  const context = detectContext(node, ast, position);
+  const node = ast ? findNodeAtPosition(ast, position) : null;
   const lineCtx = text ? parseLineContext(text, position) : null;
 
   // Line-prefix overrides take priority when detected.
   if (lineCtx) {
+    // Action initializer: `Inner a1 { .x = 1, .|`
+    if (lineCtx.initializer) {
+      return getInitializerCompletions(node, lineCtx.initializer, lineCtx.partial, index, text!);
+    }
+
     // Template parameter context: inside `Type<...>`
     if (lineCtx.templateContext) {
       return getTemplateParamCompletions(
@@ -127,7 +157,9 @@ export function getCompletions(
 
     // Qualified path: after `::`
     if (lineCtx.qualifiedPrefix) {
-      return getQualifiedPathCompletions(lineCtx.qualifiedPrefix, lineCtx.partial, index);
+      return getQualifiedPathCompletions(
+        lineCtx.qualifiedPrefix, lineCtx.partial, index, lineCtx.afterDo,
+      );
     }
 
     // Inheritance position: after `action X :` or `struct X :`
@@ -146,6 +178,12 @@ export function getCompletions(
     }
   }
 
+  // Past the line-prefix sub-contexts, there is nothing left to go on without
+  // a tree: the switch below dispatches purely on which construct encloses
+  // the cursor.
+  if (!ast) return getTopLevelCompletions(index);
+
+  const context = detectContext(node, ast, position);
   switch (context) {
     case CompletionContext.TopLevel:
       return getTopLevelCompletions(index);
@@ -194,6 +232,14 @@ interface TemplateContext {
   paramIndex: number;
 }
 
+/** The braces of an action initializer (or exec tag) the cursor is in. */
+interface InitializerContext {
+  /** Type named before `{`: `Inner a1 {`, `do Inner {`. */
+  typeName: string | null;
+  /** The only name before `{`, a handle or a type: `a1 {`, `a[1] {`, `tag {`. */
+  name: string | null;
+}
+
 interface LineContext {
   /** True when the cursor follows a `do` keyword. */
   afterDo: boolean;
@@ -207,6 +253,8 @@ interface LineContext {
   memberAccessPrefix: string[] | null;
   /** Template context when inside `Type<...>`. */
   templateContext: TemplateContext | null;
+  /** Set when the cursor follows `.` at the start of an initializer item. */
+  initializer: InitializerContext | null;
   /** Type category for inheritance position (after `action X :`). */
   inheritanceCategory: string | null;
   /** Partial identifier being typed after the last separator. */
@@ -232,6 +280,7 @@ export function parseLineContext(text: string, position: SourcePosition): LineCo
     qualifiedPrefix: null,
     memberAccessPrefix: null,
     templateContext: null,
+    initializer: null,
     inheritanceCategory: null,
     partial: '',
   };
@@ -241,6 +290,14 @@ export function parseLineContext(text: string, position: SourcePosition): LineCo
   if (atMatch) {
     result.afterAt = true;
     result.partial = atMatch[1] || '';
+    return result;
+  }
+
+  // Detect an action initializer item: `Inner a1 { .x = 1, .partial`
+  const init = detectInitializerContext(before);
+  if (init) {
+    result.initializer = init.context;
+    result.partial = init.partial;
     return result;
   }
 
@@ -301,6 +358,49 @@ export function parseLineContext(text: string, position: SourcePosition): LineCo
   return result;
 }
 
+/** Words that can stand before `{` without starting an initializer. */
+const NON_INITIALIZER_HEADS = new Set([
+  'action', 'component', 'struct', 'buffer', 'resource', 'stream', 'state', 'package',
+  'constraint', 'activity', 'exec', 'function', 'enum', 'extend', 'covergroup', 'monitor',
+  'parallel', 'sequence', 'schedule', 'select', 'replicate', 'repeat', 'foreach', 'if', 'else',
+  'while', 'atomic', 'with', 'dynamic', 'abstract', 'annotation',
+]);
+
+/**
+ * Detect `.partial` at the start of an item inside the braces of an action
+ * initializer (`Inner a1 { .x = 1, .y`), a traversal initializer
+ * (`a1 { .x`, `do Inner { .x`) or an exec tag (`tag { .n`), and name what
+ * the braces initialize. Only the current line is scanned.
+ */
+function detectInitializerContext(
+  before: string,
+): { context: InitializerContext; partial: string } | null {
+  if (!/\.\w*$/.test(before)) return null;
+  // Find the unmatched `{`.
+  let depth = 0;
+  let brace = -1;
+  for (let i = before.length - 1; i >= 0 && brace < 0; i--) {
+    const ch = before[i];
+    if (ch === ')' || ch === ']' || ch === '}') depth++;
+    else if (ch === '(' || ch === '[') depth--;
+    else if (ch === '{') {
+      if (depth === 0) brace = i;
+      else depth--;
+    } else if (ch === ';' && depth === 0) return null;
+  }
+  if (brace < 0) return null;
+  const item = before.slice(brace + 1).match(/(?:^|,)\s*\.(\w*)$/);
+  if (!item) return null;
+
+  const head = before.slice(0, brace).trimEnd()
+    .match(/(?:\b(do)\s+)?@?([A-Za-z_][\w:]*)(?:\s+([A-Za-z_]\w*))?(?:\s*\[[^\]]*\])*$/);
+  if (!head || NON_INITIALIZER_HEADS.has(head[2])) return null;
+  const context: InitializerContext = head[1] || head[3]
+    ? { typeName: head[2], name: null }
+    : { typeName: null, name: head[2] };
+  return { context, partial: item[1] };
+}
+
 /** Scan backwards for an unmatched `<` to detect template param context. */
 function detectTemplateContext(before: string): TemplateContext | null {
   let depth = 0;
@@ -333,8 +433,8 @@ function getDoTargetCompletions(
   partial: string,
   index: WorkspaceIndex,
 ): CompletionResult[] {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return [];
+  const root = index.getSymbolRoot();
+  if (!root) return [];
 
   const results: CompletionResult[] = [];
 
@@ -342,10 +442,10 @@ function getDoTargetCompletions(
   const enclosingAction = findEnclosingNode(node, Action) as Action | null;
   const enclosingComponent = findEnclosingNode(node, Component) as Component | null;
 
-  if (enclosingComponent && analysis.root) {
+  if (enclosingComponent && root) {
     // Collect reachable component scopes: the enclosing component + comp-ref field targets
     const reachableCompScopes = collectReachableComponentScopes(
-      enclosingAction, enclosingComponent, analysis.root,
+      enclosingAction, enclosingComponent, root,
     );
 
     if (reachableCompScopes.length > 0) {
@@ -425,8 +525,8 @@ function getMemberAccessCompletions(
   partial: string,
   index: WorkspaceIndex,
 ): CompletionResult[] {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return [];
+  const root = index.getSymbolRoot();
+  if (!root) return [];
 
   // Find the enclosing type (Action, Struct, Component) to start resolution
   const enclosingType = findEnclosingNode(node, Action)
@@ -445,7 +545,7 @@ function getMemberAccessCompletions(
     if (!fieldTypeName) return [];
 
     // Resolve through the symbol table
-    const typeScope = findSymbolScope(fieldTypeName, analysis.root);
+    const typeScope = findSymbolScope(fieldTypeName, root);
     if (!typeScope?.target) return [];
     if (!(typeScope.target instanceof Scope)) return [];
 
@@ -458,12 +558,94 @@ function getMemberAccessCompletions(
 
   // Walk the super type chain for inherited members
   if (currentScope instanceof TypeScope) {
-    walkSuperTypes(currentScope, analysis.root, (superScope) => {
+    walkSuperTypes(currentScope, root, (superScope) => {
       collectFieldsFromType(superScope, results, '1_');
     });
   }
 
   return applyPartialFilter(results, partial);
+}
+
+/**
+ * Complete the field names an initializer `{.f = v}` can set: the data
+ * fields of the initialized action type (or exec-tag struct), inherited
+ * ones included.
+ */
+function getInitializerCompletions(
+  node: ScopeChild | null,
+  init: InitializerContext,
+  partial: string,
+  index: WorkspaceIndex,
+  text: string,
+): CompletionResult[] {
+  const root = index.getSymbolRoot();
+  if (!root) return [];
+
+  let typeName = init.typeName;
+  if (!typeName && init.name) {
+    typeName = handleTypeName(node, init.name, text) ?? init.name;
+  }
+  const typeScope = typeName ? resolveTypeScope(typeName, root) : null;
+  if (!typeScope) return [];
+
+  const results: CompletionResult[] = [];
+  const seen = new Set<string>();
+  const collect = (scope: Scope, sortPrefix: string) => {
+    for (const child of scope.children) {
+      const name = getNodeName(child);
+      if (!name || !(child instanceof Field) || seen.has(name)) continue;
+      seen.add(name);
+      results.push({ label: name, kind: CompletionKind.Field, detail: 'field', sortText: sortPrefix + name });
+    }
+  };
+  collect(typeScope, '0_');
+  if (typeScope instanceof TypeScope) {
+    walkSuperTypes(typeScope, root, (superScope) => collect(superScope, '1_'));
+  }
+  return applyPartialFilter(results, partial);
+}
+
+/**
+ * The type name of handle `name`: from the enclosing type's fields when
+ * there is a tree, otherwise from a `Type name` declaration in the text.
+ */
+function handleTypeName(node: ScopeChild | null, name: string, text: string): string | null {
+  const enclosing = findEnclosingNode(node, Action)
+    ?? findEnclosingNode(node, Struct)
+    ?? findEnclosingNode(node, Component);
+  if (enclosing instanceof Scope) {
+    const field = findFieldInScope(enclosing, name);
+    if (field) return getFieldTypeName(field);
+  }
+  const decl = text.match(new RegExp(`([A-Za-z_][\\w:]*)\\s+${name}\\s*[\\[;{]`));
+  return decl && !NON_INITIALIZER_HEADS.has(decl[1]) ? decl[1] : null;
+}
+
+/**
+ * Resolve a type name to its declaration scope: by qualified name first,
+ * then by simple name anywhere in the symbol tree (a type nested in a
+ * component, such as `pss_top::Inner`, used as `Inner`).
+ */
+function resolveTypeScope(name: string, root: RootSymbolScope): Scope | null {
+  const direct = findSymbolScope(name, root);
+  if (direct?.target instanceof Scope) return direct.target;
+  const simple = name.split('::').pop() ?? name;
+  const seen = new Set<SymbolScope>();
+  const search = (scope: SymbolScope): Scope | null => {
+    if (seen.has(scope)) return null;
+    seen.add(scope);
+    const idx = scope.symtab.get(simple);
+    const hit = idx !== undefined ? scope.children[idx] : null;
+    if (hit instanceof SymbolScope && hit.target instanceof Scope) return hit.target;
+    for (const child of scope.children) {
+      if (child instanceof SymbolScope) {
+        const found = search(child);
+        if (found) return found;
+      }
+    }
+    return null;
+  };
+  return search(root);
 }
 
 /** Find a field by name in a type's children. */
@@ -538,14 +720,14 @@ function walkSuperTypes(
   const superName = superRef.elems.map(e => e.id?.id ?? '').filter(Boolean).join('::');
   if (!superName) return;
 
-  const superSymScope = findSymbolScope(superName, root);
-  if (!superSymScope?.target || !(superSymScope.target instanceof Scope)) return;
+  const superScope = resolveTypeScope(superName, root);
+  if (!superScope || superScope === typeNode) return;
 
-  fn(superSymScope.target as Scope);
+  fn(superScope);
 
   // Recurse for deeper inheritance
-  if (superSymScope.target instanceof TypeScope) {
-    walkSuperTypes(superSymScope.target as TypeScope, root, fn);
+  if (superScope instanceof TypeScope) {
+    walkSuperTypes(superScope, root, fn);
   }
 }
 
@@ -557,10 +739,10 @@ function getTemplateParamCompletions(
   partial: string,
   index: WorkspaceIndex,
 ): CompletionResult[] {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return [];
+  const root = index.getSymbolRoot();
+  if (!root) return [];
 
-  const typeScope = findSymbolScope(typeName, analysis.root);
+  const typeScope = findSymbolScope(typeName, root);
   if (!typeScope) return getTypeCompletions(index); // fallback to all types
 
   // Find the template parameter declaration list on the AST target
@@ -611,10 +793,10 @@ function addCategoryFilteredTypes(
   category: enums.TypeCategory,
   paramName: string,
 ): void {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return;
+  const root = index.getSymbolRoot();
+  if (!root) return;
 
-  collectCategoryTypes(analysis.root, results, category, paramName);
+  collectCategoryTypes(root, results, category, paramName);
 }
 
 function collectCategoryTypes(
@@ -668,11 +850,11 @@ function collectCategoryTypes(
 // ── Annotation completions ──────────────────────────────────────
 
 function getAnnotationCompletions(partial: string, index: WorkspaceIndex): CompletionResult[] {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return [];
+  const root = index.getSymbolRoot();
+  if (!root) return [];
 
   const results: CompletionResult[] = [];
-  collectAnnotationsFromScope(analysis.root, results);
+  collectAnnotationsFromScope(root, results);
 
   return applyPartialFilter(results, partial);
 }
@@ -700,11 +882,11 @@ function getInheritanceCompletions(
   partial: string,
   index: WorkspaceIndex,
 ): CompletionResult[] {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return [];
+  const root = index.getSymbolRoot();
+  if (!root) return [];
 
   const results: CompletionResult[] = [];
-  collectInheritanceCandidates(analysis.root, results, category);
+  collectInheritanceCandidates(root, results, category);
 
   return applyPartialFilter(results, partial);
 }
@@ -901,10 +1083,10 @@ function getTypeCompletions(index: WorkspaceIndex): CompletionResult[] {
 
 function getImportPathCompletions(index: WorkspaceIndex): CompletionResult[] {
   const results: CompletionResult[] = [];
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return results;
+  const root = index.getSymbolRoot();
+  if (!root) return results;
 
-  for (const [name] of analysis.root.symtab) {
+  for (const [name] of root.symtab) {
     results.push({ label: name, kind: CompletionKind.Package, detail: 'package' });
   }
 
@@ -913,15 +1095,24 @@ function getImportPathCompletions(index: WorkspaceIndex): CompletionResult[] {
 
 // ── Qualified-path completions ──────────────────────────────────
 
+/**
+ * What `prefix::` can be completed to.
+ *
+ * `actionsOnly` narrows it to the one thing that is legal after `do`. It
+ * matters more than it used to: a linked component carries its inherited
+ * standard-library members, so `do mycomp_c::` would otherwise offer
+ * `set_executor` alongside the component's actions.
+ */
 function getQualifiedPathCompletions(
   prefixParts: string[],
   partial: string,
   index: WorkspaceIndex,
+  actionsOnly = false,
 ): CompletionResult[] {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return [];
+  const root = index.getSymbolRoot();
+  if (!root) return [];
 
-  let scope: SymbolScope = analysis.root;
+  let scope: SymbolScope = root;
   for (const seg of prefixParts) {
     const idx = scope.symtab.get(seg);
     if (idx === undefined) return [];
@@ -932,6 +1123,13 @@ function getQualifiedPathCompletions(
 
   const results: CompletionResult[] = [];
   collectTypesFromScope(scope, results, '0_', /* recurse */ false);
+
+  if (actionsOnly) {
+    return applyPartialFilter(
+      results.filter(r => r.kind === CompletionKind.Action),
+      partial,
+    );
+  }
 
   for (const [name, idx] of scope.symtab) {
     const child = scope.children[idx];
@@ -954,10 +1152,10 @@ function addTypeCompletionsFromIndex(
   index: WorkspaceIndex,
   sortPrefix: string,
 ): void {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return;
+  const root = index.getSymbolRoot();
+  if (!root) return;
 
-  collectTypesFromScope(analysis.root, results, sortPrefix);
+  collectTypesFromScope(root, results, sortPrefix);
 }
 
 function collectTypesFromScope(
@@ -1013,9 +1211,9 @@ function addActionCompletionsFromIndex(
   index: WorkspaceIndex,
   sortPrefix: string = '1_',
 ): void {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return;
-  collectActionsFromScope(analysis.root, results, sortPrefix);
+  const root = index.getSymbolRoot();
+  if (!root) return;
+  collectActionsFromScope(root, results, sortPrefix);
 }
 
 function addComponentCompletionsFromIndex(
@@ -1023,9 +1221,9 @@ function addComponentCompletionsFromIndex(
   index: WorkspaceIndex,
   sortPrefix: string = '2_',
 ): void {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return;
-  collectComponentsFromScope(analysis.root, results, sortPrefix);
+  const root = index.getSymbolRoot();
+  if (!root) return;
+  collectComponentsFromScope(root, results, sortPrefix);
 }
 
 function addFunctionsFromIndex(
@@ -1033,9 +1231,9 @@ function addFunctionsFromIndex(
   index: WorkspaceIndex,
   sortPrefix: string = '2_',
 ): void {
-  const analysis = index.getAnalysisResult();
-  if (!analysis) return;
-  collectFunctionsFromScope(analysis.root, results, sortPrefix);
+  const root = index.getSymbolRoot();
+  if (!root) return;
+  collectFunctionsFromScope(root, results, sortPrefix);
 }
 
 function collectComponentsFromScope(

@@ -1,0 +1,5 @@
+Type waive -- annotation
+Type desc_c -- annotation
+Type owner_c -- annotation
+Type code_doc -- annotation
+Type doc -- annotation

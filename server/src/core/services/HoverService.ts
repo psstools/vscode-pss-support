@@ -23,22 +23,26 @@ import {
   Monitor,
   PackageScope,
   DataTypeUserDefined,
-  DataTypeBool,
-  DataTypeInt,
-  DataTypeString,
-  DataTypeFloat,
   TypeIdentifier,
   ActivityActionTypeTraversal,
   RootSymbolScope,
+  TemplateParamDecl,
+  TemplateCategoryTypeParamDecl,
+  TemplateGenericTypeParamDecl,
+  TemplateValueParamDecl,
   enums,
   flags,
-} from '../ast/generated';
-import { HoverResult } from '../types/HoverResult';
-import { SourcePosition } from '../types/SourcePosition';
-import { SourceRange } from '../types/SourceRange';
-import { WorkspaceIndex } from '../index/WorkspaceIndex';
-import { findNodeAtPosition, getNodeName, getNodeSignature } from '../ast/ASTUtils';
-import { resolveTypeAtPosition, findSymbolScope } from '../analysis/SymbolLookup';
+} from '../ast/generated/index.js';
+import { HoverResult } from '../types/HoverResult.js';
+import { SourcePosition } from '../types/SourcePosition.js';
+import { SourceRange } from '../types/SourceRange.js';
+import { WorkspaceIndex } from '../index/WorkspaceIndex.js';
+import {
+  execTagFieldDecl, findAnnotationAtPosition, findExprIdAtPosition, findNodeAtPosition, genericConstraintSignature,
+  getDataTypeName, getNodeName, isGenericConstraint,
+} from '../ast/ASTUtils.js';
+import { resolveTypeAtPosition, findSymbolScope } from '../ast/SymbolLookup.js';
+import { lspChar } from '../ast/SourceLoc.js';
 
 /**
  * Given a position in a file, produce hover information including
@@ -52,15 +56,65 @@ export function getHover(
   const ast = index.getAST(uri);
   if (!ast) return undefined;
 
+  const root = index.getSymbolRoot();
+
+  // A PSS 3.1 qualifier keyword (`mutable`, `soft`, ...): say what it means.
+  const keyword = keywordHover(index.getText(uri), position);
+  if (keyword) return keyword;
+
+  // A template parameter's own name: `struct S<numeric N>`.
+  const tparam = findTemplateParamAtPosition(ast, position);
+  if (tparam?.name) {
+    const loc = tparam.name.location;
+    return {
+      contents: '```pss\n' + templateParamSignature(tparam) + '\n```',
+      range: {
+        start: { line: loc.lineno - 1, character: lspChar(loc) },
+        end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : tparam.name.id.length) },
+      },
+    };
+  }
+
+  // `@a` names an annotation type: show the type, ranged over the name.
+  const annotation = findAnnotationAtPosition(ast, position);
+  if (annotation?.type) {
+    const decl = root ? resolveTypeAtPosition(annotation.type, position, root) : null;
+    const contents = decl ? buildHoverContent(decl, index, uri) : null;
+    if (!contents) return undefined;
+    const elems = annotation.type.elems;
+    const first = elems[0].id?.location;
+    const last = elems[elems.length - 1].id?.location;
+    const range: SourceRange | undefined = first && last && first.lineno >= 0
+      ? {
+          start: { line: first.lineno - 1, character: lspChar(first) - 1 },
+          end: { line: last.lineno - 1, character: lspChar(last) + (last.extent > 0 ? last.extent : 1) },
+        }
+      : undefined;
+    return { contents, range };
+  }
+
+  // A reference pssparser has linked (a generic-constraint call, a field used
+  // in an expression): show the declaration it is linked to.
+  const ref = findExprIdAtPosition(ast, position);
+  const decl = ref ? ref.decl ?? execTagFieldDecl(ast, ref) : null;
+  if (ref && decl && (isGenericConstraint(decl) || decl instanceof Field)) {
+    const contents = buildHoverContent(decl, index, uri);
+    if (!contents) return undefined;
+    const loc = ref.location;
+    return {
+      contents,
+      range: {
+        start: { line: loc.lineno - 1, character: lspChar(loc) },
+        end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : ref.id.length) },
+      },
+    };
+  }
+
   const node = findNodeAtPosition(ast, position);
   if (!node) return undefined;
 
-  const analysisResult = index.getAnalysisResult();
-
   // Try resolving a type reference at the cursor position first
-  const resolved = analysisResult
-    ? resolveTypeRefForHover(node, position, analysisResult.root)
-    : null;
+  const resolved = root ? resolveTypeRefForHover(node, position, root) : null;
 
   const contents = resolved
     ? buildHoverContent(resolved, index, uri)
@@ -72,8 +126,8 @@ export function getHover(
   const loc = node.location;
   const range: SourceRange | undefined = loc.lineno >= 0
     ? {
-        start: { line: loc.lineno - 1, character: loc.linepos },
-        end: { line: loc.lineno - 1, character: loc.linepos + (loc.extent > 0 ? loc.extent : 1) },
+        start: { line: loc.lineno - 1, character: lspChar(loc) },
+        end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : 1) },
       }
     : undefined;
 
@@ -119,6 +173,10 @@ function buildHoverContent(node: ScopeChild, index: WorkspaceIndex, uri: string)
 }
 
 function getSignatureLine(node: ScopeChild): string | null {
+  if (isGenericConstraint(node)) {
+    return genericConstraintSignature(node);
+  }
+
   if (node instanceof Action) {
     const abs = node.is_abstract ? 'abstract ' : '';
     const name = node.name?.id ?? '?';
@@ -151,7 +209,7 @@ function getSignatureLine(node: ScopeChild): string | null {
   }
 
   if (node instanceof Field) {
-    return getNodeSignature(node);
+    return `${fieldQualifiers(node)}${getDataTypeName(node.type)} ${node.name?.id ?? '?'}`;
   }
 
   if (node instanceof FieldCompRef) {
@@ -206,8 +264,17 @@ function getSignatureLine(node: ScopeChild): string | null {
   }
 
   if (node instanceof AnnotationDecl) {
+    // The parameters are the point of an annotation type: list them.
     const name = node.name?.id ?? '?';
-    return `annotation ${name}`;
+    const superPart = node.super_t
+      ? ' : ' + node.super_t.elems.map(e => e.id?.id).join('::')
+      : '';
+    const fields = node.children
+      .filter((c): c is Field => c instanceof Field)
+      .map(f => `    ${getDataTypeName(f.type)} ${f.name?.id ?? '?'};`);
+    return fields.length > 0
+      ? `annotation ${name}${superPart} {\n${fields.join('\n')}\n}`
+      : `annotation ${name}${superPart} { }`;
   }
 
   if (node instanceof PackageScope) {
@@ -264,26 +331,95 @@ function getFunctionSignature(proto: FunctionPrototype): string {
   return `function ${rtype} ${name}(${params})`;
 }
 
-function getDataTypeName(dt: unknown): string {
-  if (!dt) return 'void';
-  if (dt instanceof DataTypeBool) return 'bool';
-  if (dt instanceof DataTypeInt) {
-    const sign = dt.is_signed ? 'int' : 'bit';
-    return `${sign}`;
-  }
-  if (dt instanceof DataTypeString) return 'string';
-  if (dt instanceof DataTypeFloat) return dt.is_float64 ? 'float64' : 'float32';
-  if (dt instanceof DataTypeUserDefined) {
-    return dt.type_id?.elems.map(e => e.id?.id).join('::') ?? '?';
-  }
-  return '?';
-}
-
 function getTypeInfo(node: ScopeChild): string | null {
   if (node instanceof Field && node.type) {
-    const rand = (node.attr & flags.FieldAttr.Rand) ? 'rand ' : '';
-    const constMod = (node.attr & flags.FieldAttr.Const) ? 'const ' : '';
-    return `${constMod}${rand}${getDataTypeName(node.type)}`;
+    return getDataTypeName(node.type);
+  }
+  return null;
+}
+
+/** A field's qualifiers in source order: `private static const`, `mutable`, `instance`, `rand`. */
+function fieldQualifiers(node: Field): string {
+  const attrs: Array<[flags.FieldAttr, string]> = [
+    [flags.FieldAttr.Private, 'private'],
+    [flags.FieldAttr.Protected, 'protected'],
+    [flags.FieldAttr.Static, 'static'],
+    [flags.FieldAttr.Const, 'const'],
+    [flags.FieldAttr.Mutable, 'mutable'],
+    [flags.FieldAttr.Instance, 'instance'],
+    [flags.FieldAttr.Rand, 'rand'],
+  ];
+  return attrs.filter(([bit]) => node.attr & bit).map(([, word]) => word + ' ').join('');
+}
+
+/** PSS 3.1 qualifiers and type categories, explained on hover over the keyword. */
+const KEYWORD_DOCS: Record<string, string> = {
+  mutable: 'Component data that is not structure: it may still change after `init_up`, '
+    + 'during solve-time execution. (LRM 9.1.6)',
+  instance: 'A component reference field that names a component instance; '
+    + 'only allowed on a component reference. (LRM 9.1.5.3)',
+  numeric: 'Type category of any numeric type (`int`, `bit`, enums, `float32`, `float64`), '
+    + 'for template and generic-constraint parameters.',
+  soft: 'A soft constraint: the solver drops it if it conflicts with the hard constraints. (LRM 13.1.12)',
+};
+
+function keywordHover(text: string | undefined, position: SourcePosition): HoverResult | null {
+  if (!text) return null;
+  const line = text.split(/\r?\n/)[position.line];
+  if (line === undefined) return null;
+  const isWord = (c: string | undefined) => !!c && /[A-Za-z0-9_]/.test(c);
+  let start = position.character;
+  let end = position.character;
+  while (start > 0 && isWord(line[start - 1])) start--;
+  while (isWord(line[end])) end++;
+  const word = line.slice(start, end);
+  const doc = KEYWORD_DOCS[word];
+  if (!doc) return null;
+  // Not inside a line comment.
+  const comment = line.indexOf('//');
+  if (comment >= 0 && comment < start) return null;
+  return {
+    contents: '```pss\n' + word + '\n```\n\n' + doc,
+    range: { start: { line: position.line, character: start }, end: { line: position.line, character: end } },
+  };
+}
+
+/** `numeric N`, `struct T : base`, `type T = int`, `int W = 8`. */
+function templateParamSignature(p: TemplateParamDecl): string {
+  const name = p.name?.id ?? '?';
+  if (p instanceof TemplateCategoryTypeParamDecl) {
+    const category = enums.TypeCategory[p.category]?.toLowerCase() ?? '?';
+    const restriction = p.restriction
+      ? ' : ' + p.restriction.elems.map(e => e.id?.id).join('::')
+      : '';
+    const dflt = p.dflt ? ' = ' + getDataTypeName(p.dflt) : '';
+    return `${category} ${name}${restriction}${dflt}`;
+  }
+  if (p instanceof TemplateGenericTypeParamDecl) {
+    return `type ${name}${p.dflt ? ' = ' + getDataTypeName(p.dflt) : ''}`;
+  }
+  if (p instanceof TemplateValueParamDecl) {
+    return `${getDataTypeName(p.type)} ${name}`;
+  }
+  return name;
+}
+
+/** The template parameter whose name is under the cursor, in any type of the file. */
+function findTemplateParamAtPosition(root: Scope, pos: SourcePosition): TemplateParamDecl | null {
+  for (const child of root.children) {
+    if (child instanceof TypeScope && child.params) {
+      for (const p of child.params.params) {
+        const loc = p.name?.location;
+        if (!loc || loc.lineno - 1 !== pos.line) continue;
+        const start = lspChar(loc);
+        const end = start + (loc.extent > 0 ? loc.extent : p.name!.id.length);
+        if (pos.character >= start && pos.character <= end) return p;
+      }
+    }
+    if (child instanceof Scope) {
+      const found = findTemplateParamAtPosition(child, pos);
+      if (found) return found;
+    }
   }
   return null;
 }

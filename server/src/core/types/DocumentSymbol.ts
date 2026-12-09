@@ -1,4 +1,4 @@
-import { SourceRange } from './SourceRange';
+import { SourceRange } from './SourceRange.js';
 
 export enum SymbolKind {
   Package = 1,
@@ -20,6 +20,7 @@ export enum SymbolKind {
   Covergroup = 17,
   Pool = 18,
   ExecBlock = 19,
+  Annotation = 20,
 }
 
 export interface DocumentSymbol {

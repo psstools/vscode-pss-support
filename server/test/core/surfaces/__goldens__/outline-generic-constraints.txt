@@ -1,0 +1,8 @@
+Package p @1:1
+  Function gt_zero @3:5 -- constraint(int v)
+  Function plus1 @4:5 -- constraint(numeric x)
+  Struct s @5:5
+    Field x @6:18 -- rand
+    Function lim_lt @7:9 -- constraint(int lim, const int hi)
+  Struct t @10:5
+    Function lim_lt @11:9 -- constraint(int lim, const int hi)

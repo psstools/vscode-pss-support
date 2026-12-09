@@ -1,3 +1,4 @@
+import { canonicalUri } from '../io/UriUtils.js';
 import {
   GlobalScope,
   RootSymbolScope,
@@ -9,77 +10,104 @@ import {
   NamedScope,
   NamedScopeChild,
   TypeScope,
-} from '../ast/generated';
-import { Diagnostic } from '../types/Diagnostic';
-import { SourcePosition } from '../types/SourcePosition';
-import { PSSParserFacade } from '../parser/PSSParserFacade';
-import { PSSASTBuilder } from '../parser/PSSASTBuilder';
-import { SemanticAnalyzer, AnalysisResult } from '../analysis/SemanticAnalyzer';
-import { FileState } from './FileState';
-import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils';
-import { IFileSystem } from '../io/IFileSystem';
+} from '../ast/generated/index.js';
+import type { Marker } from '@psstools/pssparser';
+import { Diagnostic, DiagnosticSeverity } from '../types/Diagnostic.js';
+import { SourcePosition } from '../types/SourcePosition.js';
+import { newParser } from '../parser/ParserHost.js';
+import { DEPRECATION_RULES, MarkerDoc, markerDocs, markerToDiagnostic } from '../parser/MarkerDiagnostics.js';
+import { coreLibraryCopyOf } from '../parser/CoreLibraryCopy.js';
+import { FileState } from './FileState.js';
+import { findNodeAtPosition, getNodeName } from '../ast/ASTUtils.js';
+import { lspChar } from '../ast/SourceLoc.js';
 
 /**
- * Cross-file symbol table and dependency graph.
- * Manages file states, triggers parsing and analysis,
- * and provides query APIs for LSP services.
+ * The workspace's files, their trees, and the symbol table linking them.
+ *
+ * Everything here comes out of one `parse` + `link` over every file at once.
+ * There used to be a second stage on top -- a symbol-table builder, extension
+ * applicator, import resolver and reference resolver written in TypeScript --
+ * which rebuilt from the AST what `link()` had already built in the core. Two
+ * implementations of the same rules disagree eventually, and while both ran
+ * every undefined type was reported twice, once in each vocabulary.
  */
+/** Parser-side name of a file's last good text; '#' never appears raw in a canonical URI. */
+const LAST_GOOD_SUFFIX = '#last-good';
+
 export class WorkspaceIndex {
   private fileStates = new Map<string, FileState>();
-  private parser = new PSSParserFacade();
-  private analyzer: SemanticAnalyzer;
-  private analysisResult: AnalysisResult | null = null;
-  private nextFileId = 1;
+  private parser = newParser();
+  /** Documentation link and LRM sections per marker id; read once, the catalogue does not change. */
+  private docs?: ReadonlyMap<string, MarkerDoc>;
   private uriToFileId = new Map<string, number>();
   private fileIdToUri = new Map<number, string>();
 
-  constructor(stdlibDir?: string, fs?: IFileSystem) {
-    this.analyzer = new SemanticAnalyzer(stdlibDir, fs);
-  }
+  /** The last link that produced user units. See `ensureParsed`. */
+  private symbolRoot: RootSymbolScope | null = null;
+
+  /**
+   * Set when the parse is stale.
+   *
+   * Parsing is whole-workspace, not per-file: the parser links every unit
+   * together in one pass, so there is no way to re-parse one file and splice
+   * the result into an existing link. An edit therefore invalidates the whole
+   * parse, and `ensureParsed` redoes it on the next read.
+   *
+   * This is affordable and was measured before being relied on: the full
+   * 92-file corpus parses and links in ~136ms, roughly 1.5ms per file.
+   * `ensureParsed` is lazy, so a burst of edits between two reads costs one
+   * parse rather than one per edit.
+   */
+  private parseStale = true;
 
   /** Add a new file to the index. */
   public addFile(uri: string, content: string): void {
-    const fileId = this.getOrCreateFileId(uri);
+    uri = canonicalUri(uri);
     const state = new FileState(uri);
+    state.text = content;
     this.fileStates.set(uri, state);
-    this.parseFile(uri, content, fileId);
-    this.invalidateAnalysis();
+    this.invalidate();
   }
 
   /** Update an existing file in the index. */
   public updateFile(uri: string, content: string): void {
-    const fileId = this.getOrCreateFileId(uri);
+    uri = canonicalUri(uri);
     let state = this.fileStates.get(uri);
     if (!state) {
       state = new FileState(uri);
       this.fileStates.set(uri, state);
     }
     state.version++;
-    this.parseFile(uri, content, fileId);
-    this.invalidateAnalysis();
+    state.text = content;
+    this.invalidate();
+  }
+
+  /**
+   * Release the WASM-side parser.
+   *
+   * The WASM heap is not reachable by the JavaScript garbage collector, so an
+   * index that is dropped without this leaks it.
+   */
+  public dispose(): void {
+    this.parser.dispose();
+  }
+
+  private markerDocs(): ReadonlyMap<string, MarkerDoc> {
+    this.docs ??= markerDocs(this.parser.catalog());
+    return this.docs;
   }
 
   /** Remove a file from the index. */
   public removeFile(uri: string): void {
-    const state = this.fileStates.get(uri);
-    if (state) {
-      // Clean up dependency tracking
-      for (const dep of state.dependencies) {
-        const depState = this.fileStates.get(dep);
-        if (depState) depState.dependents.delete(uri);
-      }
-    }
+    uri = canonicalUri(uri);
     this.fileStates.delete(uri);
-    const fileId = this.uriToFileId.get(uri);
-    if (fileId !== undefined) {
-      this.uriToFileId.delete(uri);
-      this.fileIdToUri.delete(fileId);
-    }
-    this.invalidateAnalysis();
+    this.invalidate();
   }
 
   /** Get the AST for a file. */
   public getAST(uri: string): GlobalScope | undefined {
+    uri = canonicalUri(uri);
+    this.ensureParsed();
     return this.fileStates.get(uri)?.ast ?? undefined;
   }
 
@@ -89,18 +117,31 @@ export class WorkspaceIndex {
    * rather than being handed it separately, so text and AST cannot disagree.
    */
   public getText(uri: string): string | undefined {
+    uri = canonicalUri(uri);
     return this.fileStates.get(uri)?.text;
   }
 
-  /** Get all diagnostics for a file (triggers re-analysis if needed). */
+  /**
+   * Whether the file's current text parses. False for a file with a syntax
+   * error (its AST then comes from older text) and for an unknown file.
+   */
+  public parses(uri: string): boolean {
+    uri = canonicalUri(uri);
+    this.ensureParsed();
+    const state = this.fileStates.get(uri);
+    return state !== undefined && !state.parseFailed;
+  }
+
+  /** Get all diagnostics for a file (triggers a re-parse if needed). */
   public getDiagnostics(uri: string): Diagnostic[] {
-    this.ensureAnalyzed();
+    uri = canonicalUri(uri);
+    this.ensureParsed();
     return this.fileStates.get(uri)?.diagnostics ?? [];
   }
 
   /** Get all diagnostics for all files. */
   public getAllDiagnostics(): Map<string, Diagnostic[]> {
-    this.ensureAnalyzed();
+    this.ensureParsed();
     const result = new Map<string, Diagnostic[]>();
     for (const [uri, state] of this.fileStates) {
       result.set(uri, state.diagnostics);
@@ -110,11 +151,11 @@ export class WorkspaceIndex {
 
   /** Find a type by qualified name across the workspace. */
   public findType(qualifiedName: string): SymbolScope | null {
-    this.ensureAnalyzed();
-    if (!this.analysisResult) return null;
+    const root = this.getSymbolRoot();
+    if (!root) return null;
 
     const parts = qualifiedName.split('::');
-    let current: SymbolScope = this.analysisResult.root;
+    let current: SymbolScope = root;
     for (const part of parts) {
       if (!current.symtab.has(part)) return null;
       const idx = current.symtab.get(part)!;
@@ -130,13 +171,13 @@ export class WorkspaceIndex {
     uri: string,
     pos: SourcePosition,
   ): { node: ScopeChild; scope: SymbolScope } | null {
+    uri = canonicalUri(uri);
+    this.ensureParsed();
     const state = this.fileStates.get(uri);
     if (!state?.ast) return null;
 
     const node = findNodeAtPosition(state.ast, pos);
     if (!node) return null;
-
-    this.ensureAnalyzed();
 
     // Find the enclosing symbol scope
     const scope = this.findEnclosingSymbolScope(node, uri);
@@ -151,7 +192,7 @@ export class WorkspaceIndex {
     uri: string;
     range: { start: SourcePosition; end: SourcePosition };
   }> {
-    this.ensureAnalyzed();
+    this.ensureParsed();
     const results: Array<{
       name: string;
       kind: string;
@@ -169,16 +210,32 @@ export class WorkspaceIndex {
     return results;
   }
 
-  /** Get files that depend on the given file. */
+  /**
+   * Files whose diagnostics may have changed because `uri` did.
+   *
+   * Every other file in the workspace. A dependency graph used to be built
+   * here from references that resolved, which had a hole its own callers had
+   * to work around: an edit that *breaks* a dependency also deletes the edge
+   * pointing at the dependent, so the dependent never got re-diagnosed.
+   * Linking is whole-workspace anyway -- one edit re-links everything -- so
+   * the graph bought nothing but the hole. Every file is already diagnosed by
+   * the time this is called; the caller is only choosing what to publish.
+   */
   public getDependents(uri: string): string[] {
-    const state = this.fileStates.get(uri);
-    return state ? [...state.dependents] : [];
+    uri = canonicalUri(uri);
+    return [...this.fileStates.keys()].filter(u => u !== uri);
   }
 
-  /** Get the analysis result (triggers analysis if needed). */
-  public getAnalysisResult(): AnalysisResult | null {
-    this.ensureAnalyzed();
-    return this.analysisResult;
+  /**
+   * The linked symbol table for the whole workspace.
+   *
+   * Null until the parser has linked user code at least once. After that it
+   * is never null again: a pass in which nothing links keeps the previous
+   * root rather than dropping to a standard-library-only one.
+   */
+  public getSymbolRoot(): RootSymbolScope | null {
+    this.ensureParsed();
+    return this.symbolRoot;
   }
 
   /** Get all file URIs in the index. */
@@ -193,98 +250,200 @@ export class WorkspaceIndex {
 
   /** Get file ID from URI. */
   public getFileIdForUri(uri: string): number | undefined {
+    uri = canonicalUri(uri);
     return this.uriToFileId.get(uri);
   }
 
   // ── Private ────────────────────────────────────────────────────
 
-  private getOrCreateFileId(uri: string): number {
-    let fileId = this.uriToFileId.get(uri);
-    if (fileId === undefined) {
-      fileId = this.nextFileId++;
-      this.uriToFileId.set(uri, fileId);
-      this.fileIdToUri.set(fileId, uri);
-    }
-    return fileId;
-  }
+  /**
+   * Re-parse and re-link every file, if anything has changed since the last one.
+   *
+   * Files are fed to the parser one at a time rather than as a single batch,
+   * and that is the whole point of this loop. `parseSources` throws on the
+   * first file with a syntax error and does not parse the rest, so a single
+   * unbalanced brace -- the normal state of a buffer being typed into -- would
+   * make every file after it invisible: no symbols, no completion, no
+   * go-to-definition, anywhere in the workspace. One call per file confines
+   * the damage to the file that is actually broken.
+   *
+   * The cost of that resilience was measured: 136ms for the 92-file corpus
+   * against 34ms for a single batched call. Correctness is worth the 4x here,
+   * and both are lazy.
+   *
+   * A file that fails keeps the tree from its last successful parse. The
+   * parser has no error recovery -- a failed parse yields no unit at all, not
+   * a partial one -- and a buffer mid-edit is syntactically invalid most of
+   * the time it is being looked at. Dropping the tree would make every
+   * identifier in the file stop resolving the moment a brace was opened,
+   * which is exactly when completion is wanted. The stale tree is wrong only
+   * about the edit in progress; it is right about everything else in the file.
+   *
+   * For the same reason the link sees the file's last good text, not nothing:
+   * otherwise every file that uses it would report its types as unknown while
+   * one brace is open. That text is parsed under a shadow name, so the markers
+   * it raises (stale positions) are dropped, and the broken text's own syntax
+   * markers are the ones reported. Its unit becomes the file's tree.
+   */
+  private ensureParsed(): void {
+    if (!this.parseStale) return;
+    this.parseStale = false;
 
-  private parseFile(uri: string, content: string, fileId: number): void {
-    const state = this.fileStates.get(uri);
-    if (!state) return;
-
-    const result = this.parser.parse(content, fileId);
-    const builder = new PSSASTBuilder(fileId, result.tokens);
-    const ast = builder.build(result.tree);
-    ast.filename = uri;
-
-    state.text = content;
-    state.ast = ast;
-    state.syntaxDiagnostics = result.errors;
-  }
-
-  private invalidateAnalysis(): void {
-    this.analysisResult = null;
-    // Clear semantic diagnostics
+    this.uriToFileId.clear();
+    this.fileIdToUri.clear();
     for (const state of this.fileStates.values()) {
-      state.semanticDiagnostics = [];
-    }
-  }
-
-  private ensureAnalyzed(): void {
-    if (this.analysisResult) return;
-
-    const scopes: GlobalScope[] = [];
-    for (const state of this.fileStates.values()) {
-      if (state.ast) scopes.push(state.ast);
+      state.syntaxDiagnostics = [];
     }
 
-    if (scopes.length === 0) return;
+    this.parser.clearMarkers();
 
-    this.analysisResult = this.analyzer.analyze(scopes);
-
-    // Distribute semantic diagnostics to files
-    for (const [fileId, diags] of this.analysisResult.diagnostics) {
-      const uri = this.fileIdToUri.get(fileId);
-      if (uri) {
-        const state = this.fileStates.get(uri);
-        if (state) {
-          state.semanticDiagnostics = diags;
+    const broken = new Set<string>();
+    const shadows = new Map<string, string>();
+    // Hand files to the parser in URI order, not in the order they were opened:
+    // which of two clashing declarations wins, and how `compile if`/`has`
+    // resolve, follows link order, and must not change with the editor's tabs.
+    const ordered = [...this.fileStates].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const stdlibCopies = new Map<string, string>();
+    for (const [uri, state] of ordered) {
+      const text = state.text ?? '';
+      // A copy of a standard library file stays out of the link; the parser's
+      // own library is the one checked against (CoreLibraryCopy.ts).
+      const copyOf = coreLibraryCopyOf(uri, text);
+      if (copyOf !== undefined) {
+        stdlibCopies.set(uri, copyOf);
+        state.ast = null;
+        state.parseFailed = false;
+        continue;
+      }
+      try {
+        this.parser.parseSources([{ name: uri, content: text }]);
+        state.lastGoodText = text;
+        state.parseFailed = false;
+      } catch {
+        // The markers carry the detail; they are read back below. A file that
+        // fails here contributes its last good text instead, if it has one.
+        broken.add(uri);
+        state.parseFailed = true;
+        if (state.lastGoodText === undefined) continue;
+        const shadow = uri + LAST_GOOD_SUFFIX;
+        try {
+          this.parser.parseSources([{ name: shadow, content: state.lastGoodText }]);
+          shadows.set(shadow, uri);
+        } catch {
+          // Parsed before, so cannot fail; if it does, the file just drops out.
         }
       }
     }
 
-    // Update dependency graph from cross-file refs
-    this.updateDependencyGraph(this.analysisResult.crossFileRefs);
-  }
-
-  private updateDependencyGraph(crossFileRefs: Map<number, Set<number>>): void {
-    // Clear old deps
-    for (const state of this.fileStates.values()) {
-      state.dependencies.clear();
-      state.dependents.clear();
+    try {
+      this.parser.link();
+    } catch {
+      // A link failure is reported through markers like any other. The root is
+      // still recorded, and the units that did link are still usable.
     }
 
-    for (const [sourceFileId, targetFileIds] of crossFileRefs) {
-      const sourceUri = this.fileIdToUri.get(sourceFileId);
-      if (!sourceUri) continue;
-      const sourceState = this.fileStates.get(sourceUri);
-      if (!sourceState) continue;
+    // File ids come from the parser, not from a counter here. The AST nodes
+    // carry them and the analyzer keys diagnostics by them, so any id this
+    // class invented would fail to line up with the tree it is indexing.
+    for (const [fileid, name] of this.parser.fileMap()) {
+      const shadowOf = shadows.get(name);
+      if (shadowOf !== undefined) {
+        // Nodes of the shadow tree belong to the real file; set last, below.
+        this.fileIdToUri.set(fileid, shadowOf);
+        continue;
+      }
+      this.uriToFileId.set(name, fileid);
+      this.fileIdToUri.set(fileid, name);
+    }
 
-      for (const targetFileId of targetFileIds) {
-        const targetUri = this.fileIdToUri.get(targetFileId);
-        if (!targetUri) continue;
-        const targetState = this.fileStates.get(targetUri);
-        if (!targetState) continue;
+    const reparsed = new Set<string>();
+    const units = this.parser.userUnits();
 
-        sourceState.dependencies.add(targetUri);
-        targetState.dependents.add(sourceUri);
+    // Hold on to the last root that had any user code in it, for the same
+    // reason the trees above are held: a file being typed into does not link,
+    // and a root containing nothing but the standard library would make every
+    // symbol the user has written disappear from completion and go-to-
+    // definition at exactly the moment they are asking for it. A root that
+    // still has user units in it is this pass's; it supersedes the old one.
+    if (units.length > 0 || this.fileStates.size === 0) {
+      this.symbolRoot = this.parser.root;
+    }
+
+    for (const unit of units) {
+      const uri = this.fileIdToUri.get(unit.fileid);
+      if (uri === undefined) continue;
+      const state = this.fileStates.get(uri);
+      if (!state) continue;
+      unit.filename = uri;
+      state.ast = unit;
+      reparsed.add(uri);
+      // The broken parse may have registered an id with no unit; the tree's wins.
+      this.uriToFileId.set(uri, unit.fileid);
+    }
+
+    // A file holding a stale tree still needs its id in the maps: the tree's
+    // nodes carry that id, and callers translate node to URI through it.
+    for (const [uri, state] of this.fileStates) {
+      if (reparsed.has(uri) || !state.ast) continue;
+      this.uriToFileId.set(uri, state.ast.fileid);
+      if (!this.fileIdToUri.has(state.ast.fileid)) {
+        this.fileIdToUri.set(state.ast.fileid, uri);
+      }
+    }
+
+    // Deprecation rules run even when the model has errors (`gateErrors: 0`):
+    // they only look at spellings, and an error in one file must not hide
+    // a deprecated construct in another. Markers in a `#last-good` shadow
+    // name no open file and drop out below, as the shadow's link markers do.
+    let lintMarkers: readonly Marker[] = [];
+    try {
+      lintMarkers = this.parser.runLint({ enabled: DEPRECATION_RULES, gateErrors: 0 }).markers;
+    } catch {
+      // Lint is advisory: a failure here must not cost the link's own markers.
+    }
+
+    for (const marker of [...this.parser.markers, ...lintMarkers]) {
+      const uri = marker.file;
+      if (uri === undefined) continue;
+      const state = this.fileStates.get(uri);
+      if (!state) continue;
+      state.syntaxDiagnostics.push(markerToDiagnostic(marker, this.markerDocs()));
+    }
+
+    for (const [uri, copyOf] of stdlibCopies) {
+      this.fileStates.get(uri)?.syntaxDiagnostics.push({
+        range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+        severity: DiagnosticSeverity.Information,
+        code: 'stdlib-copy',
+        source: 'pss',
+        message: `Copy of the standard library file ${copyOf}: not checked or linked; the built-in ${copyOf} is used instead`,
+      });
+    }
+
+    // A file that failed to parse and produced no marker would otherwise look
+    // clean. That should not happen, but "no diagnostic" is the one outcome
+    // that must not be reachable from a failed parse.
+    for (const uri of broken) {
+      const state = this.fileStates.get(uri);
+      if (state && state.syntaxDiagnostics.length === 0) {
+        state.syntaxDiagnostics.push({
+          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
+          severity: DiagnosticSeverity.Error,
+          code: 'parse-failed',
+          source: 'pss',
+          message: 'Failed to parse file',
+        });
       }
     }
   }
 
+  private invalidate(): void {
+    this.parseStale = true;
+  }
+
   private findEnclosingSymbolScope(node: ScopeChild, uri: string): SymbolScope | null {
-    if (!this.analysisResult) return null;
-    const root = this.analysisResult.root;
+    const root = this.getSymbolRoot();
+    if (!root) return null;
 
     // Walk the symbol tree to find the scope containing this node
     const name = getNodeName(node);
@@ -333,8 +492,8 @@ export class WorkspaceIndex {
             kind: child.constructor.name,
             uri,
             range: {
-              start: { line: loc.lineno - 1, character: loc.linepos },
-              end: { line: loc.lineno - 1, character: loc.linepos + (loc.extent > 0 ? loc.extent : name.length) },
+              start: { line: loc.lineno - 1, character: lspChar(loc) },
+              end: { line: loc.lineno - 1, character: lspChar(loc) + (loc.extent > 0 ? loc.extent : name.length) },
             },
           });
         }

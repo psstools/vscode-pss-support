@@ -1,0 +1,88 @@
+# SYNTAX TEST "source.pss" "PSS 3.1 constructs"
+
+# One line per PSS 3.1 construct, each new keyword asserted in context, plus
+# the 3.1 number literals. `init` is not an exec kind; `dynamic` is deprecated.
+# (Annotations, templates and exec tags: templates.pss.)
+
+package p31 {
+    monitor my_mon {
+#   ^^^^^^^ storage.type.pss
+        concat { a; b; }
+#       ^^^^^^ keyword.control.activity.pss
+        overlap { eventually c; }
+#       ^^^^^^^ keyword.control.activity.pss
+#                 ^^^^^^^^^^ keyword.control.activity.pss
+    }
+    pure function void f(ref numeric n, float32 x, float64 y);
+#   ^^^^ storage.modifier.pss
+#        ^^^^^^^^ storage.type.pss
+#                 ^^^^ storage.type.data.pss
+#                        ^^^ storage.modifier.pss
+#                            ^^^^^^^ storage.type.data.pss
+#                                       ^^^^^^^ storage.type.data.pss
+#                                                  ^^^^^^^ storage.type.data.pss
+    export target solve function bit g();
+#   ^^^^^^ storage.modifier.pss
+#          ^^^^^^ storage.modifier.pss
+#                 ^^^^^ storage.modifier.pss
+    typedef bit[8] byte_t as_alias;
+#   ^^^^^^^ keyword.control.import.pss
+    import "x.pss" as xp;
+#   ^^^^^^ keyword.control.import.pss
+#                  ^^ keyword.control.import.pss
+    extend component pss_top {
+#   ^^^^^^ storage.modifier.pss
+        mutable int m;
+#       ^^^^^^^ storage.modifier.pss
+        instance int i;
+#       ^^^^^^^^ storage.modifier.pss
+        override { type T with U; }
+#       ^^^^^^^^ storage.modifier.pss
+#                  ^^^^ storage.modifier.pss
+#                         ^^^^ keyword.control.activity.pss
+        function void h(type T, symbol s) { yield; }
+#                       ^^^^ storage.modifier.pss
+#                               ^^^^^^ storage.modifier.pss
+#                                           ^^^^^ keyword.control.activity.pss
+        class cl { atomic { } }
+#       ^^^^^ storage.type.pss
+#                  ^^^^^^ storage.modifier.pss
+        dynamic constraint dc { }
+#       ^^^^^^^ invalid.deprecated.dynamic.pss
+        constraint c { soft a == 1; a dist { [1..2] }; a iff b; disable soft a; }
+#                      ^^^^ keyword.other.constraint.pss
+#                                     ^^^^ keyword.other.constraint.pss
+#                                                        ^^^ keyword.other.constraint.pss
+#                                                               ^^^^^^^ keyword.other.constraint.pss
+        cover c1 { }
+#       ^^^^^ keyword.other.coverage.pss
+        exec init_up { randomize x; }
+#            ^^^^^^^ support.constant.exec.pss
+#                      ^^^^^^^^^ keyword.other.randomize.pss
+        exec init_down { } exec pre_body { }
+#            ^^^^^^^^^ support.constant.exec.pss
+#                               ^^^^^^^^ support.constant.exec.pss
+        exec init { }
+#            ^^^^ - support.constant.exec.pss
+        compile if (compile has(x)) { compile assert(1); }
+#       ^^^^^^^ keyword.control.directive.compile.pss
+#                           ^^^ keyword.control.directive.compile.pss
+#                                             ^^^^^^ keyword.control.directive.compile.pss
+        int z = this.k + super.k; chandle p = null;
+#               ^^^^ variable.language.pss
+#                        ^^^^^ variable.language.pss
+#                                             ^^^^ constant.language.pss
+        int n = 32'hFF + 'sb1010 + 0x1F + 0b10 + 1_000 + 1.5 + 2.0e-3;
+#               ^^^^^^ constant.numeric.based.pss
+#                        ^^^^^^^ constant.numeric.based.pss
+#                                  ^^^^ constant.numeric.hex.pss
+#                                         ^^^^ constant.numeric.binary.pss
+#                                                ^^^^^ constant.numeric.decimal
+#                                                        ^^^ constant.numeric.float.pss
+#                                                              ^^^^^^ constant.numeric.float.pss
+        int r = a in [1..2];
+#                     ^ constant.numeric.decimal
+#                      ^^ - constant.numeric
+#                        ^ constant.numeric.decimal
+    }
+}
