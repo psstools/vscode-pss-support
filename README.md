@@ -33,8 +33,9 @@ native build is needed.
 - Rename symbol across workspace (`F2`)
 - Code actions -- import suggestions for unresolved types
 - 44 snippets covering all PSS constructs
-- Document formatting: fixes indentation and trailing blanks only; never
-  changes code, comments or strings
+- Document formatting: the layout rules of `pssfmt`, styled by the nearest
+  `.pssfmt` file; comments and strings are kept as written, and a file that
+  does not parse is left alone
 
 **Analysis**
 - Syntax and semantic diagnostics from pssparser as you type (unknown types,

@@ -53,7 +53,6 @@ packages.envrc
 .gitmodules
 .github/**
 .forgejo/**
-azure-pipelines.yml
 .eslintrc.json
 .vscode/**
 .vscode-test/**
@@ -101,3 +100,9 @@ server/**
 # Stray build-log file of the same name as the out/ directories.
 # `out` matches only the root path, so client/out is untouched.
 out
+
+# Local build logs and work-packet files; neither is in git, but vsce walks the
+# working tree (above), and .wpk/ holds directory symlinks (EISDIR).
+build/**
+.wpk/**
+*.wp.md

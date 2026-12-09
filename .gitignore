@@ -1,6 +1,8 @@
 
 node_modules/
 *.log
+# Local build output and logs (build/logs/).
+build/
 out/
 # Built by `npm run package:vsix`.
 *.vsix

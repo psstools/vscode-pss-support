@@ -148,6 +148,7 @@ export function scanHatches(trivia: TriviaMap): Hatches {
 
 /** Python's `len(text.splitlines())`. */
 function lineCount(text: string): number {
+  // eslint-disable-next-line no-control-regex -- Python's splitlines breaks on the C0 separators
   const parts = text.split(/\r\n|[\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029]/);
   return parts[parts.length - 1] === '' ? parts.length - 1 : parts.length;
 }

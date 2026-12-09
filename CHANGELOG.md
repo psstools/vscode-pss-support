@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 ### PSS 3.1
 - Parsing uses pssparser 3.8.0 (PSS 3.1), run in-process as WebAssembly. The

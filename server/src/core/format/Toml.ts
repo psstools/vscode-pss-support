@@ -176,7 +176,7 @@ function assign(c: Cursor, table: TomlTable): void {
 export function parseToml(text: string, path: string): TomlTable {
   const root: TomlTable = {};
   let current = root;
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
   lines.forEach((line, i) => {
     const fail = (message: string): never => {
       throw new ConfigError(path, `line ${i + 1}: ${message}`);

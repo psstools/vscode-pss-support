@@ -18,8 +18,8 @@
     "icon": "images/icon.png",
     "badges": [
         {
-            "url": "https://dev.azure.com/mballance/psstools/_apis/build/status/PSSTools.vscode-pss-support?branchName=master",
-            "href": "https://dev.azure.com/mballance/psstools/_build/latest?definitionId=21&branchName=master",
+            "url": "https://github.com/PSSTools/vscode-pss-support/actions/workflows/ci.yml/badge.svg?branch=master",
+            "href": "https://github.com/PSSTools/vscode-pss-support/actions/workflows/ci.yml",
             "description": "Build Status"
         }
     ],
