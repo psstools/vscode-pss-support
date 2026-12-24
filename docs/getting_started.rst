@@ -4,11 +4,31 @@ Getting Started
 Installation
 ------------
 
-Install the extension from the VS Code Marketplace or from a ``.vsix`` file.
+The extension needs VS Code 1.75.0 or newer. Install it from the VS Code
+Marketplace: search for "PSS" in the Extensions view, or run
 
-Requirements:
+.. code-block:: console
 
-- VS Code 1.75.0 or newer
+   $ code --install-extension matthew-ballance.vscode-pss-support
+
+.. _install-from-source:
+
+Installing the current version from source
+------------------------------------------
+
+The Marketplace has version 0.3.0. To use what these pages describe before
+0.4.0 is released, build a ``.vsix`` file and install it. This needs Node.js
+and npm:
+
+.. code-block:: console
+
+   $ git clone https://github.com/PSSTools/vscode-pss-support
+   $ cd vscode-pss-support
+   $ npm install
+   $ npm run package:vsix
+   $ code --install-extension vscode-pss-support-0.0.0.vsix
+
+A build from a checkout is always numbered 0.0.0.
 
 First Steps
 -----------

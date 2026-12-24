@@ -1,0 +1,53 @@
+# Publishes this repo's documentation to GitHub Pages at
+# https://psstools.github.io/vscode-pss-support/ (Pages build_type=workflow; there is no
+# gh-pages branch). Docs are not a release: they follow the default branch.
+# The deploy job is guarded to github.com so a Forgejo runner never attempts it;
+# the mirror tooling sanctions this file through docs_publisher = "github-pages"
+# in sync-policy.toml.
+name: Pages
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install the doc tools
+        run: pip install sphinx sphinx-rtd-theme
+      - name: Build HTML docs
+        run: sphinx-build -W --keep-going docs docs/_build/html
+      - name: Sanity-check the docs build
+        # Sphinx exits 0 on a build that produced almost nothing. A local build
+        # on 2026-12-01 produced 17 pages; the floor catches a collapsed build.
+        run: |
+          test -s docs/_build/html/index.html \
+            || { echo "::error::no index.html in the docs build output"; exit 1; }
+          n=$(find docs/_build/html -name '*.html' | wc -l)
+          echo "generated pages: $n"
+          [ "$n" -ge 10 ] || { echo "::error::only $n pages built; a known-good build produces 17"; exit 1; }
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/_build/html
+  deploy:
+    needs: build
+    if: github.server_url == 'https://github.com' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

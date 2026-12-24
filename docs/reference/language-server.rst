@@ -1,17 +1,24 @@
 Language Server
 ===============
 
-The language server behind the extension is also published on its own, as the
-npm package ``@psstools/pss-language-server``. It speaks the Language Server
+The language server behind the extension is also a package of its own,
+``@psstools/pss-language-server``. It speaks the Language Server
 Protocol, so any editor with an LSP client can use it. The extension runs the
 same package, released from the same tag.
 
 Installing
 ----------
 
+The package is not on npm yet. Install it from a checkout:
+
 .. code-block:: bash
 
-   npm install -g @psstools/pss-language-server
+   git clone https://github.com/PSSTools/vscode-pss-support
+   cd vscode-pss-support
+   npm install
+   cd server
+   npm pack
+   npm install -g ./psstools-pss-language-server-0.0.0.tgz
 
 This needs Node.js 18 or newer and installs one command, ``pss-ls``. The parser
 is WebAssembly, so nothing is compiled on install.
@@ -51,7 +58,7 @@ plugin is needed:
 
 The `package README
 <https://github.com/PSSTools/vscode-pss-support/tree/master/server#readme>`_,
-which is also its npm page, has the setup for Neovim with nvim-lspconfig,
+has the setup for Neovim with nvim-lspconfig,
 Emacs (eglot and lsp-mode), Helix, Sublime Text and Kate.
 
 Workspace

@@ -9,6 +9,7 @@
         "type": "git",
         "url": "https://github.com/psstools/vscode-pss-support"
     },
+    "homepage": "https://psstools.github.io/vscode-pss-support/",
     "engines": {
         "vscode": "^1.75.0"
     },

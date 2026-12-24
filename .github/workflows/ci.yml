@@ -247,25 +247,9 @@ jobs:
         run: ivpm update -a -d default-dev -j 1
       - name: Build HTML docs
         run: packages/python/bin/sphinx-build -W --keep-going docs docs/_build/html
-      # THE gh-pages DEPLOY THAT WAS HERE IS GONE, not gated.
-      #
-      # It fired on every push to master, with no condition beyond the branch,
-      # and published to https://psstools.github.io/vscode-pss-support/ . Two
-      # reasons it is deleted rather than tag-gated:
-      #
-      #   1. dvkit.org owns documentation for this estate. Docs are not a
-      #      release -- they should publish whichever forge holds release
-      #      authority -- so they go out through the Forgejo docs pipeline
-      #      (an artifact this job does not hold credentials to deploy),
-      #      never through a per-repo Pages site.
-      #   2. Per-repo Pages sites are being retired estate-wide. Re-arming
-      #      this one on a tag would resurrect a site that is on the list to
-      #      be turned off.
-      #
-      # The Sphinx build above stays, as a CI check. It is now the only thing
-      # that would notice these docs breaking, which is why the step below
-      # exists: the deploy used to be the de-facto check that the build had
-      # produced anything at all.
+      # The gh-pages deploy that was here is gone. Docs now publish to
+      # https://psstools.github.io/vscode-pss-support/ through pages.yml (Pages
+      # build_type=workflow); this build stays as a CI check.
       - name: Sanity-check the docs build
         run: |
           test -s docs/_build/html/index.html \

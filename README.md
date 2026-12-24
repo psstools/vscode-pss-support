@@ -1,6 +1,8 @@
 # VSCode PSS Support
 
-Language support for the Accellera Portable Stimulus Standard (PSS) 3.1.
+Language support for the Accellera Portable Test and Stimulus Standard (PSS) 3.1.
+
+**Documentation: <https://psstools.github.io/vscode-pss-support/>**
 
 Files are parsed by [pssparser](https://github.com/PSSTools/pssparser) 3.8.0,
 compiled to WebAssembly and run inside the extension: no Python, Java or
@@ -71,19 +73,17 @@ native build is needed.
 
 Create `.pssconfig.json` in your workspace root for project settings
 (which files to index, formatting and lint rules). See
-[docs/reference/configuration.rst](docs/reference/configuration.rst).
+[the configuration page](https://psstools.github.io/vscode-pss-support/reference/configuration.html).
 
 ## Other editors
 
-The language server behind this extension is published on its own as
-[`@psstools/pss-language-server`](https://www.npmjs.com/package/@psstools/pss-language-server).
-It works with any LSP client, including Neovim, Emacs and Helix:
+The language server behind this extension is a package of its own,
+`@psstools/pss-language-server`. It works with any LSP client, including
+Neovim, Emacs and Helix. It is not on npm yet; the
+[language server page](https://psstools.github.io/vscode-pss-support/reference/language-server.html)
+says how to install it from a checkout.
 
-```sh
-npm install -g @psstools/pss-language-server
-```
-
-This installs `pss-ls`; have your editor start `pss-ls --stdio` for `*.pss`
+It provides the command `pss-ls`; have your editor start `pss-ls --stdio` for `*.pss`
 files. The [package README](server/README.md) has the setup for each editor.
 
 ## Command-line checking
@@ -96,7 +96,7 @@ command from the pssparser Python package (`pip install pssparser`).
 `npm run bootstrap` installs the prebuilt pssparser package (the default);
 `npm run bootstrap:source` builds the parser from source instead (needs Java
 and a C++ toolchain). See
-[docs/development/contributing.rst](docs/development/contributing.rst) for build instructions.
+[the contributing page](https://psstools.github.io/vscode-pss-support/development/contributing.html) for build instructions.
 
 ## Requirements
 
