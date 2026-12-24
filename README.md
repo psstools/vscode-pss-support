@@ -24,17 +24,18 @@ native build is needed.
 **Navigation**
 - Outline view with full declaration hierarchy
 - Go to Definition (`F12`) -- across files
-- Find All References (`Shift+F12`)
+- Find All References (`Shift+F12`), except actions traversed with `do`
 - Call Hierarchy -- action composition via `do` traversals
 - Type Hierarchy -- inheritance chains and extensions
 - Workspace Symbol Search (`Ctrl+T`)
 
 **Editing**
 - Context-sensitive completions with trigger characters `.` `:` `@` `<`
-- Signature help for function parameters
-- Rename symbol across workspace (`F2`)
+- Signature help for generic constraints
+- Rename (`F2`) by name: check the changes, see
+  [the limits](https://psstools.github.io/vscode-pss-support/features/navigation.html#rename)
 - Code actions -- import suggestions for unresolved types
-- 44 snippets covering all PSS constructs
+- 54 snippets
 - Document formatting: the layout rules of `pssfmt`, styled by the nearest
   `.pssfmt` file; comments and strings are kept as written, and a file that
   does not parse is left alone
@@ -42,14 +43,11 @@ native build is needed.
 **Analysis**
 - Syntax and semantic diagnostics from pssparser as you type (unknown types,
   duplicates, circular inheritance, deprecations)
-- Configurable lint rules
 - Semantic tokens for AST-aware syntax highlighting
-- Inlay hints for template parameters
 
 **Visualization**
 - Activity diagrams with click-to-navigate
-- Resource binding tree view
-- CodeLens showing reference/subtype counts
+- CodeLens showing reference counts and base types
 
 ## Quick Start
 
@@ -72,7 +70,7 @@ native build is needed.
 ## Configuration
 
 Create `.pssconfig.json` in your workspace root for project settings
-(which files to index, formatting and lint rules). See
+(which files to index, and formatting). See
 [the configuration page](https://psstools.github.io/vscode-pss-support/reference/configuration.html).
 
 ## Other editors

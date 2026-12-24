@@ -28,15 +28,16 @@ files: started from a terminal, it waits for an LSP client on stdin.
 ## What it provides
 
 - Diagnostics: syntax errors, and semantic errors such as undefined types,
-  duplicate declarations and circular inheritance, plus configurable lint
-  rules
+  duplicate declarations and circular inheritance, and warnings for
+  deprecated constructs
 - Go to definition and find references, across the files of the workspace
-- Hover, completion (triggered by `.` `:` `@` `<`) and signature help
+- Hover, completion (triggered by `.` `:` `@` `<`) and
+  signature help for generic constraints
 - Document and workspace symbols, folding ranges and semantic tokens
-- Rename, and code actions that add an import for an unresolved type
+- Rename by name (it also changes unrelated declarations of the same name, and
+  misses some uses), and code actions that add an import for an unresolved type
 - Call hierarchy (action composition through `do` traversals) and type
   hierarchy (inheritance and extensions)
-- Inlay hints for template parameters
 - Document and range formatting
 
 The server adapts to what the client says it supports: hover is sent as
@@ -61,15 +62,7 @@ read once, when the server starts:
     "indentSize": 4,
     "insertFinalNewline": true
   },
-  "lint": {
-    "rules": {
-      "no-empty-constraint": true,
-      "no-unused-field": true,
-      "naming-convention": false,
-      "max-activity-depth": true,
-      "no-unreachable-branch": true
-    }
-  }
+  "exclude": ["gen"]
 }
 ```
 
@@ -77,14 +70,11 @@ read once, when the server starts:
 |---|---|---|
 | `format.indentSize` | `4` | Spaces per indentation level |
 | `format.insertFinalNewline` | `true` | End a formatted file with a newline |
-| `lint.rules.no-empty-constraint` | `true` | Warn on empty `constraint` blocks |
-| `lint.rules.no-unused-field` | `true` | Warn on fields that are never referenced |
-| `lint.rules.naming-convention` | `true` | Suggest naming-convention fixes |
-| `lint.rules.max-activity-depth` | `true` | Warn on deeply nested activities |
-| `lint.rules.no-unreachable-branch` | `true` | Warn on branches that can never be taken |
+| `include` | all | Index only the `.pss` files matching one of these patterns |
+| `exclude` | none | Files and folders not to index |
 
-`include`, `exclude`, `standardVersion`, `defines` and `lint.enabled` are
-accepted without error but not yet acted on. The server does not read
+`standardVersion`, `defines` and `lint` are accepted without error but not yet
+acted on. The server does not read
 `workspace/configuration`, so there are no editor-side settings to set.
 
 ## Editor setup

@@ -7,7 +7,7 @@ a matter of preference:
 * **VS Code settings** (``File → Preferences → Settings``) — two keys, both
   about the editor integration itself.
 * **A** ``.pssconfig.json`` **file** in the workspace root — everything about
-  which PSS sources are indexed and how they are formatted and linted. These
+  which PSS sources are indexed and how they are formatted. These
   are *not* VS Code settings and do not appear in the Settings UI.
 
 VS Code Settings
@@ -30,12 +30,9 @@ VS Code Settings
      - number
      - 100
      - **Declared but not yet honoured.** The server does not read it, so
-       changing it has no effect today. Wiring it is part of the diagnostics
-       work (the ``PSS029`` error cap).
+       changing it has no effect today.
 
-That is the complete list. A test asserts that
-``pss.maxNumberOfProblems`` is the *only* declared-and-unread setting, so this
-gap cannot quietly grow.
+That is the complete list.
 
 Project Configuration File
 --------------------------
@@ -51,15 +48,7 @@ server initializes against the first workspace root; ``include`` and
        "indentSize": 4,
        "insertFinalNewline": true
      },
-     "lint": {
-       "rules": {
-         "no-empty-constraint": true,
-         "no-unused-field": true,
-         "naming-convention": false,
-         "max-activity-depth": true,
-         "no-unreachable-branch": true
-       }
-     }
+     "exclude": ["gen", "third_party/pss"]
    }
 
 Honoured fields
@@ -89,26 +78,6 @@ Honoured fields
      - boolean
      - true
      - Insert a newline at end of file when formatting. A ``.pssfmt`` file, when found, wins.
-   * - ``lint.rules.no-empty-constraint``
-     - boolean
-     - true
-     - Warn on empty ``constraint`` blocks.
-   * - ``lint.rules.no-unused-field``
-     - boolean
-     - true
-     - Warn on fields that are never referenced.
-   * - ``lint.rules.naming-convention``
-     - boolean
-     - true
-     - Suggest naming-convention fixes.
-   * - ``lint.rules.max-activity-depth``
-     - boolean
-     - true
-     - Warn on deeply nested activities.
-   * - ``lint.rules.no-unreachable-branch``
-     - boolean
-     - true
-     - Warn on branches that can never be taken.
 
 Which files are indexed
 ^^^^^^^^^^^^^^^^^^^^^^^
@@ -149,6 +118,6 @@ them is not mistaken for a file that is working:
      - PSS standard version. The parser (pssparser 3.8.0) always reads PSS 3.1.
    * - ``defines``
      - Compile-time defines for ``compile if`` expressions.
-   * - ``lint.enabled``
-     - Master switch for lint diagnostics. Disable rules individually under
-       ``lint.rules`` instead.
+   * - ``lint.enabled``, ``lint.rules.<rule>``
+     - Switches for style rules. The extension runs none yet; see
+       :doc:`/features/diagnostics`.

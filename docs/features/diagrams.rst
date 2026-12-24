@@ -1,32 +1,22 @@
 Diagrams
 ========
 
-Activity Diagrams
------------------
-
-Right-click inside an action that contains an ``activity`` block and choose
-**PSS: View Activity Diagram**, or run the command from the Command Palette
+An activity can be drawn as a graph. Click **View Activity Diagram** above an
+``activity`` block, or right-click below its first line and choose
+**PSS: View Activity Diagram**. The command is also in the Command Palette
 (``Ctrl+Shift+P``).
 
-The diagram renders as an interactive SVG inside a VS Code webview panel:
+The diagram opens in a panel of its own:
 
-- **Sequential edges** connect action traversals that execute in order.
-- **Fork/join bars** represent ``parallel`` and ``schedule`` blocks.
-- **Decision diamonds** represent ``if/else``, ``select``, and ``match``
-  constructs.
-- **Loop-back edges** represent ``repeat`` and ``foreach`` iterations.
+- **Boxes** are action traversals, joined in the order they run.
+- **Fork and join bars** surround the branches of ``parallel``, ``schedule``
+  and ``replicate``.
+- **Diamonds** are ``if``, ``select``, ``match`` and ``repeat ... while``.
+- **Dashed edges** lead back to the start of a ``repeat`` or ``foreach``.
 
-Click any node in the diagram to jump to the corresponding source location
-in the editor.
+Click a node to jump to its line in the editor.
 
-Resource Binding Tree View
---------------------------
-
-The **PSS Resources** tree view (in the Explorer side bar) shows the
-resource binding relationships in the workspace:
-
-- Components and their declared resource pools.
-- Actions that ``lock`` or ``share`` each resource.
-- The inferred binding between action resource claims and component pools.
-
-This view updates automatically as you edit ``.pss`` files.
+``bind`` statements and constraints in the activity are not drawn. The
+command uses the last activity that starts at or above the cursor, so with
+the cursor after an activity it still draws that one. The diagram does not
+follow later edits; run the command again.

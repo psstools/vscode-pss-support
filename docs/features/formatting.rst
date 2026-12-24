@@ -53,12 +53,6 @@ Range Formatting
 Folding
 -------
 
-Brace-delimited blocks can be folded and unfolded:
-
-- Type bodies (``action``, ``component``, ``struct``, …)
-- ``constraint`` and ``activity`` blocks
-- ``exec`` blocks
-- Multi-line ``/* … */`` comments
-- Consecutive ``import`` statements are grouped into a single foldable region
-
-Use ``Ctrl+K Ctrl+0`` to fold all and ``Ctrl+K Ctrl+J`` to unfold all.
+These can be folded: type bodies (``action``, ``component``, ``struct``, ...),
+``constraint`` blocks, and runs of consecutive ``import`` statements. Enums,
+activities, ``exec`` blocks and comments cannot.

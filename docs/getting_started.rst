@@ -36,4 +36,4 @@ First Steps
 1. Open a folder containing ``.pss`` files
 2. The extension activates automatically for ``.pss`` files
 3. The Outline panel shows your declarations
-4. Hover, go-to-definition, and completions work immediately
+4. Hover, go to definition and completion work once the folder is indexed

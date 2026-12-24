@@ -1,70 +1,84 @@
 Navigation
 ==========
 
-Outline View
-------------
+These work across all ``.pss`` files of the open folder.
 
-The Outline panel (``Ctrl+Shift+O``) shows a hierarchical tree of all
-declarations in the current file: packages, components, actions, structs,
-enums, fields, constraints, activities, and functions.
+Outline
+-------
+
+The Outline panel, or ``Ctrl+Shift+O``, shows the declarations of the current
+file as a tree: packages, components, actions, structs, enums, annotations,
+fields and generic constraints. Ordinary constraints and activities are not listed.
 
 Go to Definition
 ----------------
 
-Press ``F12`` or ``Ctrl+Click`` on any symbol to jump to its declaration.
-Works across files for types, fields, base-type references, imports, and
-activity traversals.
+Press ``F12`` or ``Ctrl+Click`` on the name of a type, a field or an action in
+an activity to jump to its declaration. It does not work on the package name in an
+``import``.
 
 Find All References
 -------------------
 
-Press ``Shift+F12`` to find every reference to a symbol across the entire
-workspace, including type references, inheritance, extensions, and activity
-traversals.
+Press ``Shift+F12`` on a **declaration** to list the places that use the
+name: field types, base types, extensions.
+
+.. warning::
+
+   Actions traversed by type (``do my_action;``) are not in the list. Use the
+   call hierarchy to find those.
 
 Workspace Symbol Search
 -----------------------
 
-Press ``Ctrl+T`` and type a partial name to locate any declaration across
-all ``.pss`` files in the workspace. Supports fuzzy matching.
+Press ``Ctrl+T`` and type any part of a name, in either case, to find a
+declaration in the workspace.
 
 Call Hierarchy
 --------------
 
-Press ``Shift+Alt+H`` on an action to open the call hierarchy:
+Press ``Shift+Alt+H`` on the declaration of an action:
 
-- **Outgoing calls** — actions traversed by ``do`` in the action's activity.
-- **Incoming calls** — actions whose activities traverse this action.
+- **Outgoing calls**: the actions its activity traverses.
+- **Incoming calls**: the actions whose activities traverse it.
 
 Type Hierarchy
 --------------
 
-Open the type hierarchy for any type to inspect:
+Right-click the declaration of a type and choose **Show Type Hierarchy**:
 
-- **Supertypes** — walk the ``: base_type`` chain upward.
-- **Subtypes** — all types that inherit from this type.
-- **Extensions** — ``extend`` declarations targeting this type.
+- **Supertypes**: the chain of base types.
+- **Subtypes**: the types that inherit from it directly, and its ``extend``
+  declarations.
+
+.. _rename:
 
 Rename Symbol
 -------------
 
-Press ``F2`` to rename a symbol and all its references across the workspace.
-The extension validates that the cursor is on a renamable identifier before
-applying the rename. Supported symbol kinds: types, fields, enums, functions,
-and constraint blocks.
+Press ``F2`` on a declaration to rename it.
+
+.. warning::
+
+   Rename goes by name only. It also changes declarations with the same name
+   in unrelated types and files, and it misses uses of a field in constraints
+   and actions traversed by type (``do my_action;``). Look at every
+   change before you save: use it for names that are unique in the workspace,
+   or use search and replace.
+
+.. _code-actions:
 
 Code Actions
 ------------
 
-A lightbulb appears when the editor detects a fixable issue. Currently
-supported quick fixes:
+There is one quick fix. On an unknown type that a package in the workspace
+declares, the lightbulb offers **Import 'base_s' from 'types_pkg'**, which adds
+``import types_pkg::base_s;`` at the top of the file.
 
-- **Import suggestion** — for an unresolved type name, suggests adding an
-  ``import`` statement for a matching type found in another package.
+Hover
+-----
 
-Hover Information
------------------
-
-Hover over any symbol to see its signature, doc-comment, type information,
-and source location. Supported symbol kinds: actions, components, structs,
-fields, enums, functions, packages, and annotations.
+Hover over a name to see its declaration and its doc comment, and for a name
+declared in another file, which file that is. The PSS 3.1 keywords ``mutable``,
+``instance``, ``numeric`` and ``soft`` are explained too. Widths are not shown:
+``bit[8]`` appears as ``bit``.

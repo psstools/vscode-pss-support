@@ -1,137 +1,72 @@
 Diagnostic Reference
 ====================
 
-All diagnostics have ``"source": "pss"`` and a stable string ``code``.
-Severities follow the LSP convention (Error, Warning, Information, Hint).
+Diagnostics come from pssparser and keep its codes. In the editor the code is a
+link to the explanation; the full list is in
+`pssparser's rule reference <https://psstools.github.io/pssparser/lint-rules.html>`__.
 
-Syntax Errors
--------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 25 15 60
-
-   * - Code
-     - Severity
-     - Description
-   * - ``syntax-error``
-     - Error
-     - ANTLR4 parse error. The message contains the parser's description
-       of the unexpected token or missing construct.
-
-Symbol Table Errors (Pass 1)
------------------------------
+Common codes
+------------
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 15 60
+   :widths: 14 14 32 40
 
    * - Code
      - Severity
-     - Description
-   * - ``duplicate-symbol``
+     - Meaning
+     - Example message
+   * - ``PSS002``
      - Error
-     - Two declarations share the same name in the same scope.
-       Related information points to the conflicting declaration.
-
-Extension Errors (Pass 2)
---------------------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 15 55
-
-   * - Code
-     - Severity
-     - Description
-   * - ``extend-missing-target``
+     - Unknown type, identifier or package
+     - ``unknown type 'nope_t'``
+   * - ``PSS003``
      - Error
-     - An ``extend`` declaration does not specify a target type.
-   * - ``unresolved-extend-target``
+     - Two declarations with one name in the same scope, or in a type and
+       its extension
+     - ``duplicate declaration of 's_a'``
+   * - ``PSS021``
      - Error
-     - The target type named in an ``extend`` declaration cannot be found.
-   * - ``extend-kind-mismatch``
+     - The file ends too early
+     - ``unclosed '{' for component 'c'``
+   * - ``PSS022``
      - Error
-     - The ``extend`` declaration's kind does not match the target's kind
-       (e.g. ``extend struct`` applied to an ``action``).
-   * - ``extend-duplicate-member``
+     - A name is missing
+     - ``expected identifier before 'int' in component 'c'``
+   * - ``PSS058``
      - Error
-     - The extension adds a member whose name already exists in the target.
-
-Import Errors (Pass 2)
------------------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 25 15 60
-
-   * - Code
-     - Severity
-     - Description
-   * - ``unresolved-import``
+     - ``extend`` names the wrong kind of type
+     - ``'extend struct' names 'k_a', which is an action; write 'extend
+       action k_a' (17.2)``
+   * - ``PSS059``
      - Error
-     - The import path does not resolve to any known package.
-
-Reference Resolution Errors (Pass 3)
---------------------------------------
-
-.. list-table::
-   :header-rows: 1
-   :widths: 25 15 60
-
-   * - Code
-     - Severity
-     - Description
-   * - ``undefined-type``
-     - Error
-     - A type name used in a field declaration, parameter, or expression
-       cannot be resolved.
-   * - ``unresolved-base-type``
-     - Error
-     - The base type in an inheritance clause cannot be resolved.
-   * - ``circular-inheritance``
-     - Error
-     - A type's inheritance chain forms a cycle.
-
-Lint Warnings
--------------
-
-Lint diagnostics are produced by the lint service and can be configured
-individually. See :doc:`configuration` for per-rule enable/disable settings.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 30 15 55
-
-   * - Code
-     - Severity
-     - Description
-   * - ``no-empty-constraint``
+     - Circular inheritance
+     - ``cyclic inheritance: 'a_s' -> 'b_s' -> 'a_s'``
+   * - ``LINT601``
      - Warning
-     - A ``constraint`` block contains no constraints.
-   * - ``no-unused-field``
+     - Deprecated ``compile if`` without braces
+     -
+   * - ``LINT602``
      - Warning
-     - A field is declared but never referenced.
-   * - ``naming-convention``
-     - Hint
-     - An identifier does not follow PSS naming conventions.
-   * - ``max-activity-depth``
+     - Use of a deprecated ``dynamic`` constraint
+     -
+   * - ``LINT603``
      - Warning
-     - An activity is nested beyond the configured depth threshold.
-   * - ``no-unreachable-branch``
-     - Warning
-     - A branch in a ``select`` or ``match`` construct can never be taken.
+     - Another deprecated construct
+     - ``dynamic constraints are deprecated; write 'constraint d()', ...``
 
-Diagnostic Structure
---------------------
+One code is the extension's own: ``stdlib-copy`` (information) marks a workspace
+file that is a copy of a standard-library file. The file is not checked; the
+parser's built-in library is used. See :doc:`configuration`.
 
-Each diagnostic carries:
+What a diagnostic carries
+-------------------------
 
-- **Range** — source location (start line/column to end line/column).
-- **Severity** — Error, Warning, Information, or Hint.
-- **Code** — stable string identifier listed above.
-- **Source** — always ``"pss"``.
-- **Message** — human-readable description.
-- **Related information** (optional) — additional source locations relevant
-  to the diagnostic, e.g. the conflicting declaration for
-  ``duplicate-symbol``.
+For those who write an LSP client:
+
+* ``source`` is ``"pss"``;
+* ``code`` is one of the codes above. A few messages have none;
+* ``codeDescription.href`` is the link to the explanation;
+* ``tags`` holds ``Deprecated`` for the three ``LINT60x`` codes;
+* ``relatedInformation`` holds other places involved, when the parser gives
+  them.

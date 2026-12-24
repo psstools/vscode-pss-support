@@ -1,99 +1,92 @@
 Completions
 ===========
 
-Context-Sensitive Completions
-------------------------------
+Completion
+----------
 
-Completions appear automatically as you type, or can be triggered manually
-with ``Ctrl+Space``. The engine detects the cursor's context and offers
-relevant suggestions:
+Suggestions appear as you type, or with ``Ctrl+Space``. What is offered depends
+on where the cursor is:
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 32 68
 
-   * - Context
+   * - Where
      - Suggestions
-   * - Top-level
-     - Keywords: ``action``, ``component``, ``struct``, ``enum``, ``package``, ``import``
-   * - Action body
-     - ``rand``, ``constraint``, ``activity``, ``exec``, field types
-   * - Struct body
-     - ``rand``, ``constraint``, field types
-   * - Component body
-     - ``action``, ``struct``, ``pool``, ``bind``
-   * - Activity
-     - ``do``, ``parallel``, ``schedule``, ``select``, ``repeat``
+   * - Top level of a file
+     - Declaration keywords and the types of the workspace
+   * - Body of an action, struct or component
+     - The keywords allowed there and the visible types
    * - Constraint
-     - ``foreach``, ``forall``, ``if``, ``unique``, field names
-   * - Type position
-     - All visible types — built-in and user-defined
-   * - Member access (``.``)
-     - Fields and functions of the resolved type
-   * - Annotation (``@``)
-     - Annotation type names
-   * - Import path
-     - Package names discovered in the workspace
-   * - Template parameter (``<``)
-     - Valid template arguments for the enclosing parameterised type
+     - The same list as the enclosing type; constraint keywords and field
+       names are not offered yet
+   * - ``exec`` block
+     - Statement keywords, fields and the visible types
+   * - Activity
+     - ``do``, ``parallel``, ``select``, ``repeat``, ... and the actions
+   * - After ``do``
+     - Actions
+   * - After ``.``
+     - The members of a field's type, inside a constraint. In ``exec`` blocks
+       nothing is offered yet
+   * - In an action initializer (``do my_a {.``)
+     - The fields of the action
+   * - After ``package::``
+     - The contents of the package
+   * - After ``@``
+     - Annotations
+   * - After ``import``
+     - Package names
+   * - After ``<``
+     - Arguments for the template parameter
 
-Trigger characters: ``.``, ``:``, ``@``, ``<``
+The characters ``.``, ``:``, ``@`` and ``<`` open the list by themselves.
 
 Signature Help
 --------------
 
-Inside a function call's argument list, signature help shows the function
-signature with the active parameter highlighted.
-Trigger characters: ``(``, ``,``
+Inside the parentheses of a generic constraint, such as ``less_than(x, 3)``,
+the editor shows its parameters and highlights the current one. Calls to
+functions do not show this yet.
 
 Snippets
 --------
 
-Type a prefix and press ``Tab`` to expand a snippet. Available snippets
-cover all major PSS constructs:
+Type a prefix and press ``Tab``:
 
 **Types**
-  ``action``, ``abstract action``, ``component``, ``struct``, ``buffer``,
-  ``resource``, ``enum``, ``package``, ``monitor``, ``annotation``, ``typedef``
+  ``action``, ``abstract action``, ``template action``, ``component``,
+  ``struct``, ``buffer``, ``resource``, ``stream``, ``state``, ``enum``,
+  ``package``, ``import``, ``monitor``, ``annotation``, ``typedef``
 
 **Constraints**
-  ``constraint``, ``dynamic constraint``, ``constraint foreach``,
-  ``constraint implies``
+  ``constraint``, ``constraint foreach``, ``constraint forall``,
+  ``constraint implies``, ``constraint generic``, ``constraint generic value``,
+  ``soft``, ``dynamic constraint`` (deprecated in PSS 3.1)
 
 **Exec blocks**
-  ``exec body``, ``exec pre_solve``, ``exec post_solve``
+  ``exec body``, ``exec pre_solve``, ``exec post_solve``, ``exec init_down``,
+  ``exec init_up``, ``exec tagged``, ``exec template``
 
-**Functions**
-  ``function``, ``pure function``, ``covergroup``
+**Functions and coverage**
+  ``function``, ``pure function``, ``export function``, ``covergroup``
 
 **Extensions**
   ``extend action``, ``extend component``, ``extend struct``, ``extend enum``
 
-**Resource flow**
-  ``input``, ``output``, ``lock``, ``share``
+**Fields**
+  ``rand``, ``mutable``, ``input``, ``output``, ``lock``, ``share``, ``@``
 
-**Activity**
-  ``parallel``, ``schedule``, ``select``, ``replicate``, ``repeat``, ``match``
-
-**Misc**
-  ``rand``, ``template action``
-
-Inlay Hints
------------
-
-Inline annotations are displayed directly in the editor (without modifying
-the source file):
-
-- **Template parameter names** at instantiation sites, showing which
-  formal parameter each argument corresponds to.
-- **Resolved action type** on ``do`` handle traversals.
+**Activities**
+  ``activity``, ``parallel``, ``schedule``, ``select``, ``replicate``,
+  ``repeat``, ``match``, ``do with initializer``, ``overlap``
 
 CodeLens
 --------
 
-CodeLens annotations appear above declarations showing:
+Small links above declarations show:
 
-- **References** — number of references to the symbol across the workspace.
-  Click to run *Find All References*.
-- **Subtypes** — number of types that inherit from or extend this type.
-  Click to open the type hierarchy.
+- **N references**: how often the type is used. Click to list the uses. Actions
+  traversed by type (``do my_action;``) are not counted.
+- **extends base**: the base type.
+- **View Activity Diagram**, above an activity: see :doc:`diagrams`.

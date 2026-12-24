@@ -1,82 +1,53 @@
 Diagnostics
 ===========
 
-The extension reports problems in real time as you edit. Diagnostics appear
-as squiggles in the editor and are listed in the **Problems** panel
-(``Ctrl+Shift+M``).
+The extension checks your files as you edit. Problems appear as squiggles in
+the editor and in the **Problems** panel (``Ctrl+Shift+M``).
 
-Syntax Diagnostics
-------------------
+All checking is done by `pssparser <https://psstools.github.io/pssparser/>`__,
+on every ``.pss`` file of the workspace together, so a type declared in one
+file is known in the others. For this model:
 
-Syntax errors are detected immediately by the ANTLR4 parser:
+.. code-block:: text
 
-- Missing or mismatched braces, brackets, and parentheses.
-- Invalid or unexpected tokens.
-- Incomplete declarations.
+   struct pkt_s {
+     rand int size;
+     constraint { sise < 4; }
+   }
 
-Semantic Diagnostics
---------------------
+the editor shows ``unknown identifier 'sise'; did you mean 'size'?`` with the
+code ``PSS002``.
 
-After parsing, multiple analysis passes check semantic correctness:
+What is reported
+----------------
 
-**Pass 1 — Symbol Table**
-  - Duplicate declarations within the same scope.
+* **Syntax errors**: unclosed braces, unexpected tokens, keywords used as names.
+* **Semantic errors**: unknown types and identifiers, duplicate declarations,
+  an ``extend`` of the wrong kind, circular inheritance, and the other errors
+  of the parser's linker.
+* **Deprecated constructs**, as warnings, struck through where the theme
+  supports it: ``dynamic constraint``, ``compile if`` without braces, and
+  ``.size`` or ``.sum`` without parentheses.
 
-**Pass 2 — Extensions and Imports**
-  - ``extend`` target not found in scope.
-  - ``extend`` kind mismatch (e.g. extending a ``struct`` as an ``action``).
-  - ``extend`` adds a member that already exists in the target.
-  - Unresolved ``import`` paths.
+The code of a diagnostic is a link to its explanation in pssparser's
+documentation. :doc:`/reference/diagnostics` lists the common ones.
 
-**Pass 3 — Reference Resolution**
-  - Undefined types in field declarations.
-  - Unresolved base types in inheritance (``action a : unknown_base``).
-  - Circular inheritance chains.
+An unknown type that a package of the workspace declares has a quick fix; see
+:ref:`code-actions`.
 
-Lint Rules
-----------
+Style rules
+-----------
 
-The lint service adds optional style and quality checks on top of the core
-semantic analysis. Each rule can be enabled or disabled individually in the
-:doc:`/reference/configuration` settings or in ``.pssconfig.json``.
+The extension does not run style or lint rules yet, apart from the
+deprecations above. The ``lint.rules`` keys of ``.pssconfig.json`` are accepted
+and have no effect. To lint a project, run
+`pssparser <https://psstools.github.io/pssparser/lint.html>`__ from the command
+line or in CI.
 
-.. list-table::
-   :header-rows: 1
-   :widths: 35 15 50
+Semantic colours
+----------------
 
-   * - Rule
-     - Default
-     - Description
-   * - ``no-empty-constraint``
-     - enabled
-     - Warn on empty ``constraint`` blocks.
-   * - ``no-unused-field``
-     - enabled
-     - Warn on fields that are never referenced.
-   * - ``naming-convention``
-     - enabled
-     - Suggest fixes for identifiers that violate naming conventions.
-   * - ``max-activity-depth``
-     - enabled
-     - Warn on activities nested beyond a configurable depth.
-   * - ``no-unreachable-branch``
-     - enabled
-     - Warn on branches that can never be taken.
-
-To disable the entire lint service set ``pss.lint.enabled`` to ``false``.
-
-Semantic Tokens
----------------
-
-The extension provides AST-aware syntax highlighting that goes beyond the
-TextMate grammar. Token types and modifiers are applied based on the
-resolved semantic meaning of each identifier:
-
-- Type declarations vs. type references.
-- ``rand`` fields vs. regular fields.
-- Enum member names.
-- Function names and parameters.
-- Annotation names.
-
-This allows editor themes to colour, e.g., a type name differently depending
-on whether it is being defined or used.
+Beyond the grammar's colouring, names are coloured by what they mean: types,
+fields, enum members, functions, parameters, packages and annotations. Declarations,
+``rand``, ``const``, ``static`` and ``mutable`` fields carry modifiers that a
+theme can style.

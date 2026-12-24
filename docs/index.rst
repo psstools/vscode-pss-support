@@ -5,11 +5,11 @@ This extension makes Visual Studio Code an editor for the Accellera Portable
 Test and Stimulus Standard (PSS). It is for anyone who reads or writes ``.pss``
 files, and it covers PSS 3.1:
 
-* errors and lint findings as you type;
-* outline, go to definition, find references and rename across files;
-* completion, hover and signature help;
+* errors and warnings about deprecated constructs as you type;
+* outline, go to definition, call and type hierarchy across files;
+* completion, hover and snippets;
 * formatting, with the layout rules of ``pssfmt``;
-* activity diagrams, and a view of resource bindings.
+* activity diagrams.
 
 The parser is `pssparser <https://psstools.github.io/pssparser/>`__, compiled to
 WebAssembly and run inside the extension, so there is no Python, Java or native
