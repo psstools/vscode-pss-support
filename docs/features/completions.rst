@@ -25,7 +25,7 @@ on where the cursor is:
    * - Activity
      - ``do``, ``parallel``, ``select``, ``repeat``, ... and the actions
    * - After ``do``
-     - Actions
+     - Actions first, then the other types. Press ``Ctrl+Space`` after the space
    * - After ``.``
      - The members of a field's type, inside a constraint. In ``exec`` blocks
        nothing is offered yet
@@ -41,6 +41,11 @@ on where the cursor is:
      - Arguments for the template parameter
 
 The characters ``.``, ``:``, ``@`` and ``<`` open the list by themselves.
+
+.. figure:: ../images/completion.png
+   :alt: The completion list after the keyword do in an activity
+
+   ``Ctrl+Space`` after ``do`` in an activity.
 
 Signature Help
 --------------

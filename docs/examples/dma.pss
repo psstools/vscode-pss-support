@@ -1,0 +1,48 @@
+import dma_pkg::*;
+
+component dma_c {
+    pool mem_buf_s     bufs;
+    pool [2] dma_chan_r chans;
+    bind bufs *;
+    bind chans *;
+
+    /// Fills a buffer with test data.
+    action init_mem_a {
+        output mem_buf_s data;
+    }
+
+    /// Copies one buffer to another through a DMA channel.
+    action mem_copy_a {
+        input  mem_buf_s  src;
+        output mem_buf_s  dst;
+        lock   dma_chan_r chan;
+
+        constraint { dst.size == src.size; }
+        constraint { dst.addr != src.addr; }
+    }
+
+    /// Checks a copied buffer.
+    action check_mem_a {
+        input mem_buf_s data;
+    }
+
+    /// Copies on both channels at once, then checks a result.
+    action stress_a {
+        rand bit[4] count;
+        rand bit    extra;
+
+        activity {
+            do init_mem_a;
+            parallel {
+                do mem_copy_a;
+                do mem_copy_a;
+            }
+            repeat (count) {
+                do mem_copy_a;
+            }
+            if (extra == 1) {
+                do check_mem_a;
+            }
+        }
+    }
+}

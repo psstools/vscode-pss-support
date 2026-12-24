@@ -4,8 +4,8 @@ Formatting
 Document Formatting
 -------------------
 
-Press ``Shift+Alt+F`` (or right-click → **Format Document**) to reformat the
-current file. Format works in two passes. The first only changes whitespace:
+Press ``Shift+Alt+F`` (``Ctrl+Shift+I`` on Linux), or right-click and choose
+**Format Document**, to reformat the current file. Format works in two passes. The first only changes whitespace:
 
 - it re-indents each line by its brace depth;
 - it removes trailing blanks;

@@ -18,6 +18,12 @@ file is known in the others. For this model:
 the editor shows ``unknown identifier 'sise'; did you mean 'size'?`` with the
 code ``PSS002``.
 
+.. figure:: ../images/diagnostics.png
+   :alt: Problems marked in the editor and listed in the Problems panel
+
+   Two unknown types and a deprecated ``dynamic constraint``, in the editor and in
+   the Problems panel.
+
 What is reported
 ----------------
 

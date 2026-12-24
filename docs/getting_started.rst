@@ -37,3 +37,7 @@ First Steps
 2. The extension activates automatically for ``.pss`` files
 3. The Outline panel shows your declarations
 4. Hover, go to definition and completion work once the folder is indexed
+
+To try it on the model in these pages, open the folder ``docs/examples`` of the
+`repository <https://github.com/PSSTools/vscode-pss-support/tree/master/docs/examples>`__.
+Its ``uart.pss`` has errors on purpose.

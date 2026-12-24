@@ -113,7 +113,7 @@ Phase 5 — Polish & Extensions
 
 Phase 4 — Advanced Features
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-- Activity diagram visualisation (webview with SVG rendering via ELK.js).
+- Activity diagram visualisation (webview with SVG rendering).
 - Rename symbol across workspace.
 - Code actions — import suggestions for unresolved types.
 - Call hierarchy (action composition via ``do`` traversals).

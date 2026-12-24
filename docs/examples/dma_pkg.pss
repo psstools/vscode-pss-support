@@ -1,0 +1,17 @@
+package dma_pkg {
+    enum burst_e { SINGLE, INCR4, INCR8, INCR16 }
+
+    /// A block of memory that one action writes and another reads.
+    buffer mem_buf_s {
+        rand bit[32] addr;
+        rand bit[16] size;
+
+        constraint { addr % 4 == 0; }
+        constraint { size in [4..4096]; }
+    }
+
+    /// A DMA channel. Only one action can hold it at a time.
+    resource dma_chan_r {
+        rand burst_e burst;
+    }
+}

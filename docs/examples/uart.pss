@@ -1,0 +1,17 @@
+import dma_pkg::*;
+
+component uart_c {
+    action send_a {
+        rand uart_mode_e mode;
+        rand bit[8]      data;
+
+        dynamic constraint small { data < 16; }
+    }
+
+    action echo_a {
+        activity {
+            do send_a;
+            do receive_a;
+        }
+    }
+}

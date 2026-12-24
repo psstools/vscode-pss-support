@@ -37,10 +37,17 @@ declaration in the workspace.
 Call Hierarchy
 --------------
 
-Press ``Shift+Alt+H`` on the declaration of an action:
+Press ``Shift+Alt+H`` on the declaration of an action. The incoming calls are
+shown first; the telephone button above the list switches direction:
 
 - **Outgoing calls**: the actions its activity traverses.
 - **Incoming calls**: the actions whose activities traverse it.
+
+.. warning::
+
+   Both lists have only the traversals directly in an activity or inside
+   ``sequence``, ``parallel`` and ``schedule``. Those inside ``repeat``,
+   ``foreach``, ``if``, ``match``, ``select`` and ``replicate`` are missing.
 
 Type Hierarchy
 --------------

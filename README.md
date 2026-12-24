@@ -8,6 +8,8 @@ Files are parsed by [pssparser](https://github.com/PSSTools/pssparser) 3.8.0,
 compiled to WebAssembly and run inside the extension: no Python, Java or
 native build is needed.
 
+![A PSS model in VS Code: the outline on the left, and the hover text of an action](https://raw.githubusercontent.com/PSSTools/vscode-pss-support/master/docs/images/overview.png)
+
 ## PSS 3.1
 
 - Every 3.1 keyword is coloured; annotations (`@name`), template regions in
@@ -45,8 +47,11 @@ native build is needed.
   duplicates, circular inheritance, deprecations)
 - Semantic tokens for AST-aware syntax highlighting
 
+![Two unknown types and a deprecated constraint, marked in the editor and listed in the Problems panel](https://raw.githubusercontent.com/PSSTools/vscode-pss-support/master/docs/images/diagnostics.png)
+
 **Visualization**
-- Activity diagrams with click-to-navigate
+- Activity diagrams with click-to-navigate: a first version that draws all steps
+  in one column, see [what it shows](https://psstools.github.io/vscode-pss-support/features/diagrams.html)
 - CodeLens showing reference counts and base types
 
 ## Quick Start
@@ -62,10 +67,10 @@ native build is needed.
 | Go to Definition | `F12` |
 | Find All References | `Shift+F12` |
 | Rename | `F2` |
-| Outline | `Ctrl+Shift+O` |
+| Go to Symbol in File | `Ctrl+Shift+O` |
 | Workspace Symbols | `Ctrl+T` |
 | Trigger Completions | `Ctrl+Space` |
-| Format Document | `Shift+Alt+F` |
+| Format Document | `Shift+Alt+F` (Linux: `Ctrl+Shift+I`) |
 
 ## Configuration
 

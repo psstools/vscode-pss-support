@@ -11,6 +11,12 @@ files, and it covers PSS 3.1:
 * formatting, with the layout rules of ``pssfmt``;
 * activity diagrams.
 
+.. figure:: images/overview.png
+   :alt: A PSS model in VS Code, with the outline and the hover text of an action
+
+   The outline of a model, and the hover text of ``mem_copy_a``: its declaration
+   and the ``///`` comment above it.
+
 The parser is `pssparser <https://psstools.github.io/pssparser/>`__, compiled to
 WebAssembly and run inside the extension, so there is no Python, Java or native
 tool to install.
