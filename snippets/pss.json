@@ -462,5 +462,14 @@
         "body": [
             "do ${1:action_type} {.${2:field} = ${3:value}};$0"
         ]
+    },
+    "randomize": {
+        "prefix": "randomize",
+        "description": "Randomize a variable under an inline constraint block",
+        "body": [
+            "randomize ${1:var} with {",
+            "\t${2:expression}",
+            "};$0"
+        ]
     }
 }

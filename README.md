@@ -37,7 +37,7 @@ native build is needed.
 - Rename (`F2`) by name: check the changes, see
   [the limits](https://psstools.github.io/vscode-pss-support/features/navigation.html#rename)
 - Code actions -- import suggestions for unresolved types
-- 54 snippets
+- 55 snippets
 - Document formatting: the layout rules of `pssfmt`, styled by the nearest
   `.pssfmt` file; comments and strings are kept as written, and a file that
   does not parse is left alone
